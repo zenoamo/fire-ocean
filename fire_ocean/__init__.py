@@ -9,7 +9,13 @@ from .model import FireOcean
 from .reservoir import ReversibleChaosReservoir, RidgeReadout
 from .stage2 import (RLSReadout, kmeans, purity_score,
                      uncertainty_entropy, uncertainty_margin)
+from .adversarial import (AdversarialResult, format_adversarial,
+                          run_adversarial)
 from .browser import BrowserSession
+from .evaluate import (CriterionResult, Scorecard, evaluate_stage7,
+                       format_scorecard)
+from .realweb import (RealWebObservation, format_realweb_observation,
+                      run_realweb_observation)
 from .sources import (DuckDuckGoSource, GoogleCSESource, LocalCorpusSource,
                       MultiSource, WikidataSource, WikipediaSource,
                       WiktionarySource, available_sources, bulk_ingest,
@@ -19,7 +25,11 @@ from .web_cycle import (KnowledgeCycle, Page, extract_triples,
                         wikipedia_source)
 
 __all__ = [
-    "AgentConfig", "BrowserSession", "DialogueAgent",
+    "AdversarialResult", "format_adversarial", "run_adversarial",
+    "RealWebObservation", "format_realweb_observation",
+    "run_realweb_observation",
+    "AgentConfig", "BrowserSession", "CriterionResult", "DialogueAgent",
+    "Scorecard", "evaluate_stage7", "format_scorecard",
     "DuckDuckGoSource", "GoogleCSESource", "LocalCorpusSource",
     "MultiSource", "WikidataSource", "WikipediaSource",
     "WiktionarySource", "available_sources", "bulk_ingest",
