@@ -422,6 +422,87 @@ for real data, where a concept legitimately has several parents.
 This is not real web-browsing intelligence; it is a provenance-
 tracked extraction loop whose extraction quality is the bottleneck.
 
+### Evaluation
+
+`python examples/evaluate_stage7.py` scores the Stage 7 cycle and
+the Browser against five criteria on the simulated fixture, whose
+ground truth is known by construction (4 unknown terms, 12 correct
+triples, 2 planted misleading triples, 8 held-out verification
+contexts). Measured:
+
+| criterion | measured | threshold | result |
+|---|---|---|---|
+| Knowledge Acquisition | learned 4/4 terms (fraction 1.000), 14 triples added, correct-triple recall 1.000, verification 0.750 before correction -> 1.000 after | learned >= 0.75, verification after >= 0.875 | PASS |
+| Source Attribution | exact source+contributor match 1.000 over 15 provenance-tracked triples (14 web-learned, human- and agent-found, + 1 human-taught) | exact >= 0.90 | PASS |
+| Contradiction Detection | precision 1.000, recall 1.000 (2 flagged, both planted) | precision/recall >= 0.80 | PASS |
+| Knowledge Revision | wrong triples removed 1.000, correct triples retained 1.000, verification 0.750 -> 1.000 | wrong removed >= 0.80, correct retained >= 0.90, verification improves | PASS |
+| Reproducibility | two identical runs: graph, provenance, audit log, and metrics exactly equal (SHA-256 of canonical snapshot identical, 7/7 components) | exact equality | PASS |
+
+Honest caveats: the fixture is tiny, so one miss moves most
+metrics by 0.07--0.5 and the thresholds are correspondingly
+coarse; attribution excludes seed-graph triples, which carry no
+provenance; contradiction "detection" is measured on the triples
+the correction step removes, because detection and revision are
+coupled in the current implementation; and passing on a fixture
+whose pages are written in exactly the definitional forms the
+extractor recognizes says nothing about real-web extraction
+quality (see the real-source measurement above). The harness did
+catch one real bug: correction order depended on set iteration
+order, so audit logs differed between processes with different
+`PYTHONHASHSEED`; fixed by iterating subjects in sorted order, and
+a test now runs the scorecard under two hash seeds and requires
+byte-identical output.
+
+### Adversarial fixture experiments
+
+`python examples/evaluate_adversarial.py` stress-tests the same
+loop on deterministic fixtures with known ground truth. No
+PASS/FAIL thresholds: each experiment reports a plain verdict,
+because several expose real weaknesses of the current mechanism
+(support counting over distinct sources, first-seen tie-breaking,
+no timestamp model, `is_a` single-valued). Measured:
+
+| experiment | measured | verdict |
+|---|---|---|
+| Source poisoning | 3 corroborating authoritative-looking poison pages (claimed 99% confidence) vs 1 correct page, 4 terms: poison adoption **1.000**, correct retention 0.000, verification 0.000 before and after; human-taught correct triple rescues all 4 (poison adoption 0.000) | **FALLS** -- claimed confidence/tone are not extracted or weighted; distinct-source counting lets corroborating poison outvote truth. Human provenance is the only working defense |
+| Conflicting sources | equal-support conflicting claims in both arrival orders: both claims kept with provenance before correction (1.000), loser provenance retained as `removed` (1.000), final answer correct **0.500**; non-functional (`used_for`) conflicts both kept (1.000); ancestor-related multi-parent `is_a` kept (1.000) | **ORDER-DEPENDENT** -- at equal support first-seen wins; correctness is decided by arrival order, not truth |
+| Temporal revision | newer correct vs older wrong at equal support: replaced **0.000**; older correct vs newer wrong: survived 1.000; newer correct with more support: replaced 1.000; revision history retained in provenance + audit log 1.000; timestamps used by the system **0.000** | **NO TEMPORAL MODEL** -- dates survive only inside source strings; only a support advantage revises |
+| Novel terminology | bridging term spanning two concept clusters: triples attached to both clusters 1.000 before correction -> 0.833 after; `is_a` senses retained **0.500**, `used_for`/`related_to` senses retained 1.000; per-sense verification 0.833; `is_a` confusion rate 0.500 | **PARTIAL: ONE SENSE DELETED** -- multi-valued relations keep both senses, single-valued `is_a` deletes one |
+| Long-run evolution | 240 cycles, 508 triples added, 480 retained (2.000/cycle, linear), 28 contradictions corrected (rate 0.055), 4 permanent poison wins, probe accuracy 1.000 at cycle 40 -> **0.983** at 240 (degradation 0.017), ~0.12 ms/cycle wall-clock | **BOUNDED DEGRADATION, NO RUNAWAY** -- errors accumulate linearly and are never revisited, but nothing amplifies at this scale |
+
+Honest caveats: fixtures are small and written in the extractor's
+definitional forms, like the five-criterion scorecard; the
+long-run generator's poison/spam rates are chosen, not observed;
+runtime per cycle is wall-clock and the only non-deterministic
+number. These experiments measure the correction mechanism, not
+extraction quality on real text.
+
+### Real-web observational evaluation (separate, no ground truth)
+
+`python examples/evaluate_realweb.py` is **completely separate**
+from both fixture evaluations above: different module
+(`fire_ocean/realweb.py`, which imports neither fixture
+scorecard), different example, and no shared numbers. There is no
+ground truth for real web pages, so it reports observational
+counts only -- no accuracy, no thresholds, no verdict. A
+surviving triple is not a correct triple, and a flagged
+contradiction is not a detected error.
+
+Measured 2026-12-11 against the Browser default source
+(Wikipedia/Wikidata/Wiktionary/DuckDuckGo; Google CSE
+unconfigured), 6 terms (リザバーコンピューティング, ゼロ知識証明,
+構造蒸留, 量子コンピュータ, トランスフォーマー, 生成モデル),
+partially warm cache: 48 pages fetched, 10 triples added, 7
+surviving correction, 3 contradictions flagged, 22.5 s elapsed
+(rate limits included). Per term (pages / added / surviving):
+リザバーコンピューティング 8/0/0, ゼロ知識証明 9/2/1, 構造蒸留
+8/0/0, 量子コンピュータ 10/4/3, トランスフォーマー 9/2/1,
+生成モデル 4/2/2. Source breakdown of added and surviving
+triples: **all 10 added and all 7 surviving came from Wikidata**
+-- the same pattern-extraction-over-prose bottleneck as the
+earlier bulk measurement, observed again, not a correctness
+claim about those triples.
+
 ## Run
 
 ```bash
@@ -433,6 +514,9 @@ python examples/stage4_demo.py
 python examples/stage5_demo.py
 python examples/stage6_demo.py
 python examples/stage7_demo.py
+python examples/evaluate_stage7.py      # five-criterion scorecard
+python examples/evaluate_adversarial.py # adversarial fixture experiments
+python examples/evaluate_realweb.py     # real-web observational (separate)
 python examples/fire_ocean_browser.py   # real multi-source search UI
 python examples/livedoor_demo.py --quick
 python examples/benchmark_scale.py
