@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+# downloaded corpora / source caches live outside the repo; never commit
+*.tar.gz
+.cache/
+.env
+*.key
