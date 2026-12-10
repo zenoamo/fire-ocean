@@ -1,0 +1,173 @@
+"""Fire Ocean Browser: a search session shared by human and agent.
+
+Koi's spec: 「Fire Ocean Browserは、人間とFire Oceanの両方が情報を
+探せる」 -- and, crucially, 「膨大な情報がなきゃ意味ねぇよ」: without
+massive information it is meaningless.  So the Browser's default
+search source is real and multi-source (Wikipedia + Wikidata +
+Wiktionary via ``sources.py``; Wikipedia alone would make
+everything Wikipedia-syntax / Wikipedia-style),
+pluggable but real.  The simulated corpus is only an offline test
+fixture; if the real source returns nothing (offline, no hits) and
+the fixture happens to know the term, the session falls back to it
+and *labels the fallback clearly* in the search record and audit log.
+
+Both parties search the same source, both see the results, and
+whatever either finds can be fed into the relation graph with
+provenance recording WHO found it (``human`` vs ``agent``) and with
+what confidence.  The human can teach and correct: mark a triple
+wrong (it is removed and blocked from re-learning) or confirm a
+definition (high-confidence provenance that outranks web-found
+triples in the agent's correction cycle).  The agent proactively
+surfaces unknown terms it encountered and what it looked up; the
+full audit log is visible to the human.
+
+Session logic is headless and testable; ``examples/
+fire_ocean_browser.py`` is a dependency-free stdlib web UI over it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Iterable
+
+from .graph import RelationGraph
+from .sources import (available_sources, bulk_ingest,
+                      default_browser_source)
+from .web_cycle import (KnowledgeCycle, LearnReport, Page, Source,
+                        seed_graph, simulated_web_source)
+
+
+@dataclass
+class SearchRecord:
+    who: str               # "human" or "agent"
+    query: str
+    results: list[Page] = field(default_factory=list)
+    source_label: str = ""  # e.g. "wikipedia(ja)" or fixture fallback
+
+
+class BrowserSession:
+    """Shared human+agent search over one source, feeding one graph."""
+
+    def __init__(self, graph: RelationGraph | None = None,
+                 source: Source | None = None,
+                 source_label: str | None = None,
+                 allow_fixture_fallback: bool = True) -> None:
+        # Default: the real massive source.  Simulated corpus is a
+        # test fixture / labeled fallback only, never the default.
+        if source is None:
+            # Multi-source by default: Wikipedia alone would make
+            # everything Wikipedia-syntax / Wikipedia-style.
+            source = default_browser_source()
+            source_label = source_label or source.label
+        self.cycle = KnowledgeCycle(
+            graph if graph is not None else seed_graph(), source=source)
+        self.source_label = source_label or "custom source"
+        self.allow_fixture_fallback = allow_fixture_fallback
+        self.history: list[SearchRecord] = []
+
+    # -- shared search -----------------------------------------------------
+    def search(self, query: str, who: str) -> SearchRecord:
+        """Search the shared source; both parties see the same results."""
+        results: list[Page] = []
+        label = self.source_label
+        try:
+            results = [p if isinstance(p, Page) else Page("source", p)
+                       for p in self.cycle.source(query)]
+        except Exception:
+            results = []
+        if not results and self.allow_fixture_fallback:
+            fixture = simulated_web_source(query)
+            if fixture:
+                results = fixture
+                label = ("simulated fixture [FALLBACK: real source "
+                         "returned nothing]")
+        record = SearchRecord(who, query, results, label)
+        self.history.append(record)
+        self.cycle._log(
+            "browser-search",
+            f"{who} searched {query!r} via {label}: "
+            f"{len(results)} result(s)")
+        return record
+
+    def human_search(self, query: str) -> SearchRecord:
+        return self.search(query, who="human")
+
+    def agent_search(self, query: str) -> SearchRecord:
+        return self.search(query, who="agent")
+
+    # -- feeding results into the graph, with WHO provenance ----------------
+    def learn(self, term: str, who: str) -> LearnReport:
+        """Look a term up (as ``who``) and feed findings into the graph."""
+        record = self.search(term, who=who)
+        # Learn from exactly the pages this search returned (including
+        # a labeled fixture fallback), not a second hidden lookup.
+        original = self.cycle.source
+        self.cycle.source = lambda _term: record.results
+        try:
+            return self.cycle.learn_term(term, found_by=who)
+        finally:
+            self.cycle.source = original
+
+    def human_learn(self, term: str) -> LearnReport:
+        return self.learn(term, who="human")
+
+    def agent_learn(self, term: str) -> LearnReport:
+        return self.learn(term, who="agent")
+
+    def bulk_learn(self, terms: Iterable[str], who: str = "agent"):
+        """Ingest many terms through the shared (real) source."""
+        return bulk_ingest(self.cycle, terms, found_by=who)
+
+    # -- agent proactively surfaces unknowns --------------------------------
+    def agent_encounter(self, text: str) -> dict:
+        """Agent reads a text, surfaces unknown terms, looks them up."""
+        unknowns = self.cycle.detect_unknown_terms(text)
+        learned = [self.agent_learn(term) for term in unknowns]
+        corrections = self.cycle.correct_contradictions()
+        return {"unknown_terms": unknowns, "learned": learned,
+                "corrections": corrections}
+
+    # -- human teach / correct ------------------------------------------------
+    def human_teach(self, subject: str, relation: str, obj: str):
+        return self.cycle.teach(subject, relation, obj, who="human")
+
+    def human_confirm(self, subject: str, relation: str, obj: str):
+        return self.cycle.confirm(subject, relation, obj, who="human")
+
+    def human_mark_wrong(self, subject: str, relation: str, obj: str):
+        return self.cycle.mark_wrong(subject, relation, obj, who="human")
+
+    # -- state for UI / inspection ---------------------------------------------
+    def state(self) -> dict:
+        triples = []
+        for subject in sorted(self.cycle.graph.entities):
+            for t in self.cycle.graph.outgoing(subject):
+                prov = self.cycle.provenance.get(
+                    (t.subject, t.relation, t.obj))
+                triples.append({
+                    "subject": t.subject, "relation": t.relation,
+                    "obj": t.obj, "confidence": t.confidence,
+                    "found_by": list(prov.contributors) if prov else [],
+                    "sources": list(prov.sources) if prov else [],
+                })
+        # Provenance stats: which sources the graph's triples came
+        # from, so source monoculture is visible, not hidden.
+        source_stats: dict[str, int] = {}
+        for prov in self.cycle.provenance.values():
+            if prov.status != "active":
+                continue
+            for src in prov.sources:
+                host = src.split("/")[2] if "://" in src else src
+                source_stats[host] = source_stats.get(host, 0) + 1
+        return {
+            "source_label": self.source_label,
+            "source_stats": source_stats,
+            "available_sources": available_sources(),
+            "history": [{"who": r.who, "query": r.query,
+                         "n_results": len(r.results),
+                         "source_label": r.source_label}
+                        for r in self.history],
+            "triples": triples,
+            "audit_log": [{"step": e.step, "detail": e.detail}
+                          for e in self.cycle.audit_log],
+        }

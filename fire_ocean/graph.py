@@ -69,6 +69,21 @@ class RelationGraph:
         self.add(triple)
         return triple
 
+    def remove(self, subject: str, relation: str, obj: str) -> bool:
+        """Remove a triple from the graph (Stage 7 correction step).
+
+        The observation history is kept: the fact was observed, it is
+        just no longer believed.  Returns True if a triple was removed.
+        """
+        key = (subject, relation, obj)
+        triple = self._triples.pop(key, None)
+        if triple is None:
+            return False
+        self._out[subject] = [t for t in self._out[subject]
+                              if t is not triple]
+        self._in[obj] = [t for t in self._in[obj] if t is not triple]
+        return True
+
     def __len__(self) -> int:
         return len(self._triples)
 
