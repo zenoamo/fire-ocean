@@ -102,13 +102,97 @@ The graph context is doing real work; the substrate alone does not
 generalize relationally. Short query drives (3 steps) and stronger
 readout regularization also measured much worse (held-out ≤ 0.23).
 
+## Stage 2: steps toward general learning ability
+
+Stage 2 adds three learning mechanisms plus one experiment. These are
+steps toward general *learning ability*, **not AGI**: everything is
+still measured on the same synthetic dataset with experimenter-supplied
+group structure. Run `python examples/stage2_demo.py` (~12 s) to
+reproduce every number below.
+
+### 1. Online continual learning (RLS readout)
+
+A recursive-least-squares readout learns triple-by-triple
+(predict-then-update, prequential evaluation), no batch retraining:
+
+- Prequential accuracy over one 120-triple stream rises
+  0.400 → 0.467 → 0.667 → 0.933 per 30-sample window.
+- After one pass, held-out accuracy is **0.900**, matching batch ridge
+  (0.900) on the same split.
+- Distribution shift (every answer rotates by one group mid-stream,
+  after 3 epochs on the old mapping): with forgetting factor λ=1.0 the
+  new mapping is never learned (accuracy 0.000 after 40/80/120 shifted
+  samples; old-mapping accuracy decays to 0.475 — interference without
+  adaptation). With λ=0.98 it adapts: 0.600 @40, **1.000 @80**, at the
+  price of fully forgetting the old mapping (0.000). λ=0.90 was
+  measured unstable (new-mapping accuracy collapses back to ~0.1).
+
+### 2. Concept formation
+
+Entity context states (mean reservoir state over relations, clustered
+with NumPy k-means, k=8) become unnamed `concept_N` nodes in the graph
+as inferred `member_of_concept` triples. With **no type triples
+observed** — groups must be recovered from relational profile alone —
+cluster purity against the latent groups is **0.850**, versus a
+shuffled-label control of 0.370 ± 0.049. Caveat: the latent structure
+is clean and supplied; this shows clustering can recover it from
+dynamics, not that concepts are semantically meaningful.
+
+### 3. Curiosity-driven active observation
+
+Candidate queries are scored by readout uncertainty (negative top-2
+margin) and observed in that order, vs a random baseline, 8 seeds,
+held-out accuracy vs number of observations:
+
+| observations | curiosity | random |
+|-------------:|----------:|-------:|
+| 8  | 0.184 ± 0.041 | 0.184 ± 0.041 |
+| 16 | 0.428 ± 0.086 | 0.287 ± 0.098 |
+| 24 | 0.569 ± 0.099 | 0.381 ± 0.090 |
+| 32 | 0.591 ± 0.091 | 0.462 ± 0.068 |
+| 48 | 0.644 ± 0.092 | 0.569 ± 0.092 |
+| 64 | 0.675 ± 0.129 | 0.619 ± 0.095 |
+| 80 | 0.713 ± 0.107 | 0.719 ± 0.116 |
+
+Curiosity wins clearly at small budgets and the advantage disappears
+by 80 observations (random catches up; neither reaches the 0.900 of
+training on all 120). Active selection buys sample efficiency, not a
+higher ceiling, at least here.
+
+### 4. Learning without weight updates
+
+Koi's question: can substantial learning happen with **no weight
+rewriting at all**, using only state trajectories and rearrangement of
+symbolic structure? Two zero-weight predictors, no readout trained:
+
+- **Trajectory matching**: cosine nearest neighbors between the query's
+  reservoir context state and stored episode states (same relation),
+  voting with their observed objects. Held-out accuracy **0.975**
+  (k=1; k=5 gives 0.875).
+- **Symbolic peer analogy**: peers sharing a `type` object vote with
+  their observed objects for the queried relation. Held-out accuracy
+  **1.000** — but this is a hand-designed rule and `type` reveals the
+  latent group, so it is close to reading the answer key's index.
+- Combined (symbolic, else trajectory): **1.000**, vs trained batch
+  readout 0.900 and chance 0.125.
+- Harder control, no type triples observed (no peer rule, no group
+  context): trajectory matching alone still gets **0.750**.
+
+In this toy setting the hypothesis holds: dynamics + stored episodes
++ symbolic rearrangement match or beat the trained readout. Honest
+caveats: memory moves from weights into stored episodes (every
+episode state is kept and searched), the peer rule is hand-designed,
+and the dataset's group structure is supplied and clean. Whether this
+scales beyond a controlled task is exactly what is not shown.
+
 ## Run
 
 ```bash
 pip install numpy pytest
 python examples/demo.py
+python examples/stage2_demo.py
 python examples/benchmark_scale.py
-python -m pytest tests/ -q   # 6 tests
+python -m pytest tests/ -q   # 14 tests
 ```
 
 ## Honest limits
