@@ -530,7 +530,10 @@ class KnowledgeCycle:
 
     def _all_triples(self) -> list[Triple]:
         triples: list[Triple] = []
-        for subject in self.graph.entities:
+        # Sorted: set iteration order varies with PYTHONHASHSEED, which
+        # would make correction order (and the audit log) differ
+        # between processes under identical conditions.
+        for subject in sorted(self.graph.entities):
             triples.extend(self.graph.outgoing(subject))
         return triples
 
