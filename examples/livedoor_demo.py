@@ -1,0 +1,191 @@
+"""Livedoor news corpus experiment (real text, 9 categories).
+
+Reproduces the experiment first run interactively in chat on
+2026-12-10.  Method, exactly as measured then:
+
+- Corpus: livedoor news corpus (ldcc-20140209), downloaded from
+  https://www.rondhuit.com/download/ldcc-20140209.tar.gz into a cache
+  directory *outside* the repository (``~/.cache/fire-ocean/`` by
+  default, override with ``FIRE_OCEAN_CACHE``).  The corpus itself is
+  never committed.
+- Split: seed 0; per category, shuffled, first 60 articles are test
+  (540 total), the rest (~6,800) are train.
+- Embedding: character 2-3-gram signed hashing, dim 1024, log-count,
+  L2-normalized.  This hashing embedding is a strong hand-supplied
+  prior -- most of the performance comes from it.
+- Baselines / models (all zero-weight-update; no pretraining, no
+  gradient anywhere):
+  * embedding centroid: class mean of stored episode embeddings;
+  * "sea" alone: each article is chunked into 200-char pieces, chunk
+    embeddings are projected 1024 -> 256 (fixed random projection,
+    seed 1) and driven through the reversible reservoir
+    (n_per_block=1024, sparse coupling, seed 0); mean+last+std of the
+    state trajectory is the article feature, classified by centroid;
+  * ensemble: 0.9 * embedding score + 0.1 * sea score;
+  * order-shuffle control: same sea, but article chunks permuted
+    (seed 7) before driving, destroying order information.
+
+Measured in chat (full train): embedding centroid 0.817, sea alone
+0.694, ensemble 0.831, shuffle control 0.674.  The sea adds a small,
+stable gain on top of the embedding; on its own it is much weaker
+than the embedding, because news category is mostly "which words
+appeared", and trajectory dynamics dilute exactly that.
+
+Run:  python examples/livedoor_demo.py           (full, several minutes)
+      python examples/livedoor_demo.py --quick   (100 train/category)
+"""
+
+import argparse
+import hashlib
+import os
+import re
+import sys
+import tarfile
+import urllib.request
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from fire_ocean.reservoir import ReversibleChaosReservoir
+
+CORPUS_URL = "https://www.rondhuit.com/download/ldcc-20140209.tar.gz"
+DIM = 1024
+INPUT_DIM = 256
+N_PER_BLOCK = 1024
+CHUNK = 200
+ENSEMBLE_W = 0.1
+
+
+def corpus_path() -> str:
+    cache = os.environ.get(
+        "FIRE_OCEAN_CACHE",
+        os.path.join(os.path.expanduser("~"), ".cache", "fire-ocean"))
+    os.makedirs(cache, exist_ok=True)
+    path = os.path.join(cache, "ldcc-20140209.tar.gz")
+    if not os.path.exists(path):
+        print(f"downloading corpus to {path} ...")
+        urllib.request.urlretrieve(CORPUS_URL, path)
+    return path
+
+
+def load_docs(path: str) -> list[tuple[str, str]]:
+    """(category, body) pairs; body skips URL/date/title header lines."""
+    docs = []
+    with tarfile.open(path) as tf:
+        for member in tf.getmembers():
+            parts = member.name.split("/")
+            if (len(parts) == 3 and parts[2].endswith(".txt")
+                    and parts[2] != "LICENSE.txt"):
+                text = tf.extractfile(member).read().decode(
+                    "utf-8", errors="ignore")
+                lines = text.splitlines()
+                docs.append((parts[1], "\n".join(lines[2:])))
+    return docs
+
+
+def split(docs, train_per_category: int | None):
+    cats = sorted({c for c, _ in docs})
+    rng = np.random.default_rng(0)
+    train, test = [], []
+    for cat in cats:
+        idx = [i for i, (c, _) in enumerate(docs) if c == cat]
+        rng.shuffle(idx)
+        test += [docs[i] for i in idx[:60]]
+        rest = idx[60:]
+        if train_per_category is not None:
+            rest = rest[:train_per_category]
+        train += [docs[i] for i in rest]
+    return cats, train, test
+
+
+def embed(text: str) -> np.ndarray:
+    """Char 2-3-gram signed hashing embedding, dim 1024."""
+    t = re.sub(r"\s+", "", text)[:3000]
+    v = np.zeros(DIM)
+    for n in (2, 3):
+        for i in range(len(t) - n + 1):
+            h = int(hashlib.md5(t[i:i + n].encode()).hexdigest()[:8], 16)
+            v[h % DIM] += 1 if (h >> 8) % 2 else -1
+    v = np.sign(v) * np.log1p(np.abs(v))
+    norm = np.linalg.norm(v)
+    return v / norm if norm else v
+
+
+def reservoir_features(texts, shuffle: bool = False) -> np.ndarray:
+    """Drive chunk embeddings through the sea; mean+last+std pooling.
+
+    One reservoir instance is reused with reset() between articles --
+    same seed, same dynamics as constructing it per article, just
+    without re-drawing the fixed random couplings every time.
+    """
+    projection = (np.random.default_rng(1).normal(size=(DIM, INPUT_DIM))
+                  / np.sqrt(DIM))
+    sea = ReversibleChaosReservoir(
+        n_per_block=N_PER_BLOCK, input_dim=INPUT_DIM,
+        coupling="sparse", seed=0)
+    out = []
+    for text in texts:
+        chunks = [text[i:i + CHUNK]
+                  for i in range(0, min(len(text), 2000), CHUNK)] or [text]
+        if shuffle:
+            chunks = list(np.random.default_rng(7).permutation(chunks))
+        inputs = np.array([embed(c) for c in chunks]) @ projection
+        sea.reset()
+        states = np.array([sea.step(u) for u in inputs])
+        out.append(np.concatenate(
+            [states.mean(0), states[-1], states.std(0)]))
+    return np.array(out)
+
+
+def centroid_scores(F_train, y_train, F_test, n_classes):
+    Fn = F_train / np.linalg.norm(F_train, axis=1, keepdims=True)
+    Fen = F_test / np.linalg.norm(F_test, axis=1, keepdims=True)
+    cent = np.array([Fn[y_train == k].mean(0) for k in range(n_classes)])
+    cent /= np.linalg.norm(cent, axis=1, keepdims=True)
+    return Fen @ cent.T
+
+
+def accuracy(scores, y_test) -> float:
+    return float((np.argmax(scores, axis=1) == y_test).mean())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--quick", action="store_true",
+                        help="100 train articles/category instead of all")
+    parser.add_argument("--no-shuffle", action="store_true",
+                        help="skip the order-shuffle control (faster)")
+    args = parser.parse_args()
+
+    docs = load_docs(corpus_path())
+    cats, train, test = split(docs, 100 if args.quick else None)
+    y_train = np.array([cats.index(c) for c, _ in train])
+    y_test = np.array([cats.index(c) for c, _ in test])
+    print(f"{len(docs)} docs, {len(cats)} categories, "
+          f"train {len(train)}, test {len(test)}")
+
+    X_train = np.array([embed(t) for _, t in train])
+    X_test = np.array([embed(t) for _, t in test])
+    emb_scores = centroid_scores(X_train, y_train, X_test, len(cats))
+    print(f"embedding centroid: {accuracy(emb_scores, y_test):.3f}")
+
+    print("driving articles through the sea ...")
+    F_train = reservoir_features([t for _, t in train])
+    F_test = reservoir_features([t for _, t in test])
+    sea_scores = centroid_scores(F_train, y_train, F_test, len(cats))
+    print(f"sea alone:          {accuracy(sea_scores, y_test):.3f}")
+
+    ensemble = (1 - ENSEMBLE_W) * emb_scores + ENSEMBLE_W * sea_scores
+    print(f"ensemble (w={ENSEMBLE_W}):   {accuracy(ensemble, y_test):.3f}")
+
+    if not args.no_shuffle:
+        S_train = reservoir_features([t for _, t in train], shuffle=True)
+        S_test = reservoir_features([t for _, t in test], shuffle=True)
+        shuffle_scores = centroid_scores(
+            S_train, y_train, S_test, len(cats))
+        print(f"shuffle control:    {accuracy(shuffle_scores, y_test):.3f}")
+
+
+if __name__ == "__main__":
+    main()
