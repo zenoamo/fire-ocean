@@ -1,0 +1,140 @@
+"""RCS-style symbolic relation graph.
+
+Adapted in spirit from Koi's RCS Engine (relation.py / backward.py):
+relations record observed structure and deliberately do **not** claim
+causation.  Backward search returns candidate explanation paths whose
+scores rank candidates; they are not reverse probabilities and
+``causal_claim`` is always False.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict, deque
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Triple:
+    subject: str
+    relation: str
+    obj: str
+    inferred: bool = False
+    confidence: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not (self.subject and self.relation and self.obj):
+            raise ValueError("triple fields must be non-empty")
+        if not 0.0 <= self.confidence <= 1.0:
+            raise ValueError("confidence must be between 0.0 and 1.0")
+
+
+@dataclass(frozen=True)
+class Explanation:
+    """Candidate paths ending at a target entity.
+
+    This is an inference result over observed triples, not an observed
+    fact and not a causal claim.
+    """
+
+    target: str
+    paths: tuple[tuple[Triple, ...], ...]
+    causal_claim: bool = False
+    note: str = (
+        "Paths show observed relational structure only; scores rank "
+        "candidates, they are not reverse probabilities, and no "
+        "causation is claimed."
+    )
+
+
+class RelationGraph:
+    """Stores observed triples; inferred triples are kept separate."""
+
+    def __init__(self) -> None:
+        self._triples: dict[tuple[str, str, str], Triple] = {}
+        self._out: dict[str, list[Triple]] = defaultdict(list)
+        self._in: dict[str, list[Triple]] = defaultdict(list)
+        self.observations: list[Triple] = []
+
+    def add(self, triple: Triple) -> None:
+        key = (triple.subject, triple.relation, triple.obj)
+        if key not in self._triples:
+            self._triples[key] = triple
+            self._out[triple.subject].append(triple)
+            self._in[triple.obj].append(triple)
+        self.observations.append(triple)
+
+    def add_triple(self, subject: str, relation: str, obj: str,
+                   **kw) -> Triple:
+        triple = Triple(subject, relation, obj, **kw)
+        self.add(triple)
+        return triple
+
+    def __len__(self) -> int:
+        return len(self._triples)
+
+    def __contains__(self, key: tuple[str, str, str]) -> bool:
+        return key in self._triples
+
+    @property
+    def entities(self) -> set[str]:
+        return set(self._out) | set(self._in)
+
+    @property
+    def relations(self) -> set[str]:
+        return {t.relation for t in self._triples.values()}
+
+    def outgoing(self, subject: str) -> list[Triple]:
+        return list(self._out.get(subject, []))
+
+    def objects(self, subject: str, relation: str) -> list[str]:
+        return [t.obj for t in self._out.get(subject, [])
+                if t.relation == relation]
+
+    def backward_paths(self, target: str, max_depth: int = 3,
+                       max_paths: int = 20,
+                       observed_only: bool = True) -> Explanation:
+        """Candidate predecessor paths ending at ``target`` (BFS reverse).
+
+        Paths are returned shortest-first.  A path existing does not
+        mean its start causes its end.
+        """
+        results: list[tuple[Triple, ...]] = []
+        queue: deque[tuple[str, tuple[Triple, ...]]] = deque([(target, ())])
+        while queue and len(results) < max_paths:
+            node, suffix = queue.popleft()
+            if len(suffix) >= max_depth:
+                continue
+            for triple in self._in.get(node, []):
+                if observed_only and triple.inferred:
+                    continue
+                path = (triple,) + suffix
+                results.append(path)
+                if triple.subject != target:
+                    queue.append((triple.subject, path))
+                if len(results) >= max_paths:
+                    break
+        results.sort(key=lambda p: (len(p), -min(t.confidence for t in p)))
+        return Explanation(target=target, paths=tuple(results[:max_paths]))
+
+    def explain_prediction(self, subject: str, relation: str,
+                           predicted_obj: str) -> Explanation:
+        """Graph paths that could support a readout prediction.
+
+        Looks for paths subject -> ... -> predicted_obj in the observed
+        graph.  Support is structural only; ``causal_claim`` stays False.
+        """
+        explanation = self.backward_paths(predicted_obj, max_depth=3)
+        supporting = tuple(
+            p for p in explanation.paths if p[0].subject == subject)
+        if supporting:
+            return Explanation(target=predicted_obj, paths=supporting)
+        # No observed path reaches the prediction.  Fall back to the
+        # subject's observed context (what the readout actually used),
+        # labelled as such -- still structural only, never causal.
+        context = tuple((t,) for t in self.outgoing(subject)
+                        if not t.inferred)
+        return Explanation(
+            target=predicted_obj, paths=context,
+            note=("No observed path reaches the prediction; showing the "
+                  "subject's observed context instead. Structural "
+                  "evidence only; no causation is claimed."))
