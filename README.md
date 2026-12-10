@@ -19,6 +19,32 @@ held-out relational facts using graph context, while graph search
 separately reports what observed structure does or does not support
 the prediction.
 
+## Design philosophy
+
+> 人間が与えるPriorを極限まで最小化・抽象化し、残りの構造は
+> システム自身に『進化（メタ学習）』させる
+>
+> Minimize and abstract the human-supplied prior to the limit; let
+> the system itself evolve (meta-learn) the remaining structure.
+
+This connects to the author's zero-knowledge learning idea:
+import-free learning, no smuggled prior knowledge. Exactly which
+priors remain human-supplied here, versus what the system forms or
+evolves itself:
+
+- **Human-supplied**: the reservoir dynamics form (integer-lattice
+  contraction + coupling), the graph/triple representation, hash
+  embeddings, the curiosity objective (observe what you are most
+  uncertain about), the concept-clustering mechanism, the
+  peer-analogy rule (Stage 2/3, ablated in Stage 6), the
+  mutation operators (Stage 4), and (Stage 7) the definitional
+  sentence patterns, relation vocabulary, and contradiction rules.
+- **Formed/evolved by the system**: the episode store and graph
+  contents, concept assignments, which queries get observed, and
+  (Stage 4) the structural parameter values.
+
+Stage 6 measures how much performance the human prior was buying.
+
 ## Architecture
 
 ```
@@ -185,14 +211,232 @@ episode state is kept and searched), the peer rule is hand-designed,
 and the dataset's group structure is supplied and clean. Whether this
 scales beyond a controlled task is exactly what is not shown.
 
+## Stage 3: one closed autonomous cycle
+
+Stage 3 connects the Stage 2 pieces into a single loop with no
+teacher choosing the curriculum (`fire_ocean/cycle.py`):
+
+```
+predict (zero-weight: trajectory matching + symbolic peer analogy
+         + concept votes)
+   -> score own uncertainty (vote disagreement + trajectory novelty
+      + explicit distrust when no symbolic peer evidence exists)
+   -> curiosity observes the most uncertain query (environment
+      reveals only that triple; held-out test is never observable)
+   -> episode stored in substrate + graph (no weight update)
+   -> every 16 observations, concepts are re-clustered and replaced
+   -> repeat
+```
+
+The world is larger and harder than Stage 2's: 80 entities in 8
+latent groups, 4 relations, **no type triples given away**, 80
+held-out test triples, 240 observable. Held-out accuracy vs
+observations (mean ± std, 5 seeds; `python examples/stage3_demo.py`):
+
+| condition | 16 | 32 | 64 | 128 |
+|---|---:|---:|---:|---:|
+| curiosity + full | 0.113±0.021 | 0.135±0.035 | 0.323±0.034 | **0.972±0.024** |
+| random + full | 0.120±0.038 | 0.135±0.062 | 0.280±0.027 | 0.722±0.071 |
+| curiosity + trajectory only | 0.113±0.033 | 0.138±0.030 | 0.188±0.062 | 0.490±0.040 |
+
+Self-model calibration at budget 128 (accuracy in the
+low-uncertainty half vs high-uncertainty half of held-out queries):
+curiosity+full **1.000 vs 0.945**, random+full 1.000 vs 0.445,
+trajectory-only 0.450 vs 0.530 (inverted -- without the symbolic
+self-model term, confident trajectory votes are often wrong).
+
+Honest reading: the jump between 64 and 128 observations is the
+symbolic peer rule coming online -- once enough shared
+(relation, object) pairs exist, two-hop rearrangement determines
+answers exactly in this deterministic group world (symbolic-alone
+accuracy was 1.000 whenever it had votes). Curiosity's real
+contribution is choosing queries that create those bridges sooner
+than random selection. Concept votes alone were measured to hurt
+when weighted equally with the other sources; they are kept at low
+weight. The group structure is still experimenter-supplied and
+clean, the peer rule is hand-designed, and none of this is AGI.
+
+## Stage 4: self-evolution of structure/parameters
+
+The agent evolves its own structural parameters (concept count and
+revision cadence, trajectory-matching sharpness, source weights,
+curiosity/self-model coefficients) by mutation and selection on
+validation worlds (`fire_ocean/evolve.py`). Guardrails: evolution
+touches structure/parameters only -- no pretraining, no readout
+weight training; selection uses validation seeds disjoint from the
+held-out evaluation seeds (enforced in code, the held-out worlds are
+never used for selection); every variant is logged with its config,
+validation score, and survival, so the log is auditable and
+reverting is re-selecting an earlier logged config.
+
+Measured (`python examples/stage4_demo.py`, 3 generations,
+population 5, selection at budget 64 on validation seeds 100-101):
+
+- Validation score: default 0.338 -> evolved 0.363.
+- Held-out worlds (seeds 0-4): budget 64, default 0.323 vs evolved
+  **0.348**; budget 128, default **0.972** vs evolved 0.930.
+
+Honest reading: evolution bought a small sample-efficiency gain at
+the budget it was selected for and slightly *hurt* at the larger
+budget -- mild overfitting to the validation budget/worlds, not a
+free lunch. The evolved config (fewer concepts, sharper trajectory
+matching, stronger novelty curiosity) is in the demo output.
+
+## Stage 5: minimal grounded dialogue
+
+Template parsing of simple Japanese/English questions and
+statements over the graph (`fire_ocean/dialogue.py`) -- not an LLM,
+no pretraining, no weight training:
+
+- 「e2のr2は？」 / "what is r2 of e2?" -- answered from observed
+  triples or zero-weight prediction; when self-scored uncertainty
+  exceeds the abstention threshold the agent says 「わからない」
+  instead of guessing.
+- 「e5のtypeはg0」 / "the type of e5 is g0" -- teach-by-telling:
+  stored as episode + graph edge, usable by later questions
+  (one-shot, no weight update).
+- Anything outside the templates is reported as not understood.
+
+Measured (`python examples/stage5_demo.py`, seed 0): before
+observing anything the agent abstains; after a 64-observation cycle
+it answers 16/80 held-out queries with accuracy **1.000** when
+answering vs 0.156 would-be accuracy when abstaining. Across 3
+seeds at abstention threshold 0.45, answered accuracy was 1.000 at
+both budget 64 (coverage 0.192) and 128 (coverage 0.838). The
+abstention is doing real work: it answers only when symbolic peer
+evidence exists. Template limits are severe -- fixed entity/
+relation/object vocabulary, two sentence forms per language, no
+compositionality -- and are stated as such.
+
+## Stage 6: minimal-prior ablation
+
+Strip the hand-designed peer-analogy rule (the Stage 3 world already
+has no `type` relation and no supplied group structure given to the
+agent), leaving trajectory matching + self-formed concepts, then
+let structural evolution (Stage 4) try to recover the loss
+(`python examples/stage6_demo.py`):
+
+- Full prior (curiosity+full, 5 seeds): 0.323 @64, **0.972 @128**.
+- Minimal prior (3 seeds): 0.196 @64, 0.275 @128.
+- Minimal prior + evolution (selected on validation worlds):
+  0.208 @64, **0.429 @128**.
+
+Honest reading: the human-supplied peer-analogy prior was buying
+most of the performance in this world. Evolution recovers a real
+slice of it (0.275 -> 0.429 at budget 128) by retuning structure,
+but nowhere near all of it -- trajectory clustering alone does not
+rediscover the exact two-hop analogy. That gap is the measured
+price of the prior, and closing it is future work, not a claim.
+
+## Livedoor news corpus (real text)
+
+First run interactively in chat (2026-12-10), now reproducible via
+`python examples/livedoor_demo.py` (`--quick` for 100 train
+articles/category). The corpus (ldcc-20140209, 9 categories) is
+downloaded to a cache directory outside the repository and never
+committed. Split: seed 0, test 60/category (540), train the rest
+(6,827). Features: character 2-3-gram signed hashing embedding
+(dim 1024); the "sea" drives 200-char chunk embeddings (projected
+1024 -> 256) through a 1024-node/block reservoir and pools
+mean+last+std of the state trajectory. All classifiers are
+zero-weight-update centroids; no pretraining, no gradient.
+
+| model | accuracy |
+|---|---:|
+| embedding centroid | 0.817 |
+| sea alone | 0.694 |
+| ensemble (0.9 embedding + 0.1 sea) | **0.831** |
+| sea, chunk order shuffled (control) | 0.674 |
+
+Honest reading: the hashing embedding is a strong hand-supplied
+prior and does most of the work -- news category is mostly "which
+words appeared", and trajectory dynamics dilute exactly that (sea
+alone 0.694). The sea still adds a small, stable gain on top
+(0.817 -> 0.831), and the shuffle control (0.674) shows part of
+that gain is genuine order information. Full run takes ~3.5 minutes.
+
+## Stage 7: web knowledge cycle + Fire Ocean Browser
+
+Koi's spec: encounter an unknown term on the web, look up its
+definition and related information, extract relations to existing
+concepts, add them to the RCS relation graph, verify the concept
+can be used in another context, and correct the knowledge structure
+when there is contradiction or misrecognition
+(`fire_ocean/web_cycle.py`). And the **Fire Ocean Browser**
+(`fire_ocean/browser.py`, UI in `examples/fire_ocean_browser.py`):
+human and Fire Ocean search the same source, both see results, and
+whatever either finds feeds the graph with provenance recording
+*who* found it. The human can teach, confirm, and mark triples
+wrong (removed and blocked from re-learning; human provenance
+outranks web-found triples in correction). The agent surfaces
+unknown terms it encountered; the full audit log is visible.
+
+**Massive information or it is meaningless** -- so the Browser's
+default source is real and multi-source (`fire_ocean/sources.py`),
+never the simulated corpus:
+
+- **Wikipedia (ja)** via the official API (search + plain-text
+  extracts; residual wikitext markup stripped by `clean_text`).
+- **Wikidata**: structured claims normalized to the graph's own
+  relation vocabulary (`is_a` / `used_for` / `related_to`), not
+  copied Wikipedia phrasing -- Wikipedia alone would make
+  everything Wikipedia-syntax / Wikipedia-style.
+- **Wiktionary (ja)** definitions.
+- **Google Programmable Search** (Custom Search JSON API) when
+  configured: set `GOOGLE_CSE_API_KEY` and `GOOGLE_CSE_CX`
+  environment variables. Keys are read from the environment only,
+  never hardcoded, and Google HTML is never scraped. Unconfigured,
+  the source reports itself unavailable with setup instructions.
+- **DuckDuckGo** (lite endpoint) as the key-free general-web
+  fallback, labeled as a fallback.
+- **Local corpus source**: a directory of `.txt` files or a JSONL
+  of `{title, text}` records, streamed (title index only), for
+  massive local dumps without network.
+
+All real sources cache responses outside the repository, respect a
+minimum request interval, send a proper User-Agent, and fail
+gracefully offline. The simulated corpus remains only as a
+deterministic offline test fixture; if the real source returns
+nothing and the fixture knows the term, the fallback is labeled
+clearly in the search record and audit log. Provenance stats in
+the Browser state show which sources the graph's triples actually
+came from, so source monoculture is visible rather than hidden.
+
+Measured on the simulated fixture (`python examples/stage7_demo.py`):
+4 unknown terms encountered and learned, 14 triples added,
+verification in held-out context sentences 0.750 before correction
+-> **1.000** after correcting the 2 planted misleading definitions
+(single-page support loses to multi-page support).
+
+Measured against the real sources from the development environment
+(2026-12-11): Wikipedia, Wikidata, Wiktionary, and DuckDuckGo all
+returned results; Google CSE was **not configured** (no key in the
+environment), so it reported unavailable. Bulk ingestion of 10 seed
+terms through the Browser default source took ~51 s (rate limits),
+fetched 88 pages, added 34 triples, and correction removed 18 --
+and every surviving web triple came from Wikidata. Honest limits
+that measurement exposes: pattern extraction over real Wikipedia
+prose yielded almost nothing (definitional sentence forms rarely
+match exactly), and treating `is_a` as single-valued is too strict
+for real data, where a concept legitimately has several parents.
+This is not real web-browsing intelligence; it is a provenance-
+tracked extraction loop whose extraction quality is the bottleneck.
+
 ## Run
 
 ```bash
 pip install numpy pytest
 python examples/demo.py
 python examples/stage2_demo.py
+python examples/stage3_demo.py
+python examples/stage4_demo.py
+python examples/stage5_demo.py
+python examples/stage6_demo.py
+python examples/stage7_demo.py
+python examples/fire_ocean_browser.py   # real multi-source search UI
+python examples/livedoor_demo.py --quick
 python examples/benchmark_scale.py
-python -m pytest tests/ -q   # 14 tests
+python -m pytest tests/ -q
 ```
 
 ## Honest limits
