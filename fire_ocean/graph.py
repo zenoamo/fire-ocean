@@ -10,7 +10,7 @@ scores rank candidates; they are not reverse probabilities and
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -57,10 +57,24 @@ class RelationGraph:
 
     def add(self, triple: Triple) -> None:
         key = (triple.subject, triple.relation, triple.obj)
-        if key not in self._triples:
+        existing = self._triples.get(key)
+        if existing is None:
             self._triples[key] = triple
             self._out[triple.subject].append(triple)
             self._in[triple.obj].append(triple)
+        elif existing.inferred and not triple.inferred:
+            # An actual observation must supersede an earlier inference.
+            # Replace the canonical edge in every index so observed-only
+            # searches do not accidentally keep treating it as inferred.
+            self._triples[key] = triple
+            self._out[triple.subject] = [
+                triple if item is existing else item
+                for item in self._out[triple.subject]
+            ]
+            self._in[triple.obj] = [
+                triple if item is existing else item
+                for item in self._in[triple.obj]
+            ]
         self.observations.append(triple)
 
     def add_triple(self, subject: str, relation: str, obj: str,
