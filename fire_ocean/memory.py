@@ -1,25 +1,27 @@
-"""Stage 8: durable, append-only episodic memory.
+"""Transactional SQLite-backed episodic memory for Stage 8.
 
-This module stores observations separately from the relation graph.  A stored
-episode is not automatically a verified fact: provenance and the original
-text are retained so later stages can reassess it.
+Observations are immutable records, not verified facts. SQLite provides atomic
+commits, WAL recovery and safe concurrent readers/writers. Each operation uses
+a short-lived connection so instances can be shared across threads/processes.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import sqlite3
 from typing import Iterable
 from uuid import uuid4
 
+_SCHEMA_VERSION = 1
 _MAX_TEXT = 100_000
 _MAX_SOURCE = 2_000
 _MAX_TAGS = 64
 
 
 class MemoryCorruptionError(ValueError):
-    """Raised when an existing memory file cannot be read safely."""
+    """Raised when the on-disk memory database is invalid or unsupported."""
 
 
 @dataclass(frozen=True)
@@ -32,22 +34,103 @@ class Episode:
 
 
 class EpisodicMemory:
-    """Small append-only JSONL store with explicit provenance.
+    """Durable episodic store backed by SQLite.
 
-    Writes are flushed and fsynced before returning.  Existing malformed
-    records fail closed rather than being silently discarded.
+    The database is created on first use. Existing files are never silently
+    overwritten. Use a dedicated database path such as data/memory.sqlite3.
     """
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, busy_timeout_ms: int = 5_000) -> None:
         self.path = Path(path)
+        if busy_timeout_ms < 0:
+            raise ValueError("busy_timeout_ms cannot be negative")
+        self.busy_timeout_ms = busy_timeout_ms
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(
+            self.path,
+            timeout=self.busy_timeout_ms / 1000,
+            isolation_level=None,
+        )
+        connection.row_factory = sqlite3.Row
+        connection.execute(f"PRAGMA busy_timeout={self.busy_timeout_ms}")
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA synchronous=FULL")
+        return connection
+
+    def _initialize(self) -> None:
+        try:
+            with self._connect() as connection:
+                connection.execute("PRAGMA journal_mode=WAL")
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS metadata (
+                        key TEXT PRIMARY KEY,
+                        value TEXT NOT NULL
+                    )"""
+                )
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS episodes (
+                        episode_id TEXT PRIMARY KEY,
+                        observed_at TEXT NOT NULL,
+                        source TEXT NOT NULL,
+                        text TEXT NOT NULL,
+                        tags_json TEXT NOT NULL
+                    )"""
+                )
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS discovery_candidates (
+                        subject TEXT NOT NULL,
+                        relation TEXT NOT NULL,
+                        context TEXT NOT NULL,
+                        uncertainty REAL NOT NULL CHECK (
+                            uncertainty >= 0 AND uncertainty <= 1
+                        ),
+                        information_gain REAL NOT NULL CHECK (
+                            information_gain >= 0 AND information_gain <= 1
+                        ),
+                        reason TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        PRIMARY KEY(subject, relation, context)
+                    )"""
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_episodes_observed_at "
+                    "ON episodes(observed_at)"
+                )
+                row = connection.execute(
+                    "SELECT value FROM metadata WHERE key='schema_version'"
+                ).fetchone()
+                if row is None:
+                    connection.execute(
+                        "INSERT INTO metadata(key, value) VALUES('schema_version', ?)",
+                        (str(_SCHEMA_VERSION),),
+                    )
+                elif int(row["value"]) != _SCHEMA_VERSION:
+                    raise MemoryCorruptionError(
+                        f"unsupported memory schema version: {row['value']}"
+                    )
+                connection.commit()
+        except (sqlite3.DatabaseError, OSError, ValueError) as exc:
+            if isinstance(exc, MemoryCorruptionError):
+                raise
+            raise MemoryCorruptionError("could not initialize memory database") from exc
+
+    @staticmethod
+    def _validate_text(text: str, *, field: str, maximum: int) -> str:
+        if not isinstance(text, str) or not text.strip() or len(text) > maximum:
+            raise ValueError(f"{field} must contain 1..{maximum} characters")
+        return text
 
     def append(self, text: str, *, source: str, tags: Iterable[str] = ()) -> Episode:
-        if not isinstance(text, str) or not text.strip() or len(text) > _MAX_TEXT:
-            raise ValueError(f"text must contain 1..{_MAX_TEXT} characters")
-        if not isinstance(source, str) or not source.strip() or len(source) > _MAX_SOURCE:
-            raise ValueError(f"source must contain 1..{_MAX_SOURCE} characters")
-        clean_tags = tuple(dict.fromkeys(str(tag).strip() for tag in tags if str(tag).strip()))
+        self._validate_text(text, field="text", maximum=_MAX_TEXT)
+        self._validate_text(source, field="source", maximum=_MAX_SOURCE)
+        clean_tags = tuple(dict.fromkeys(
+            tag.strip() for tag in tags
+            if isinstance(tag, str) and tag.strip()
+        ))
         if len(clean_tags) > _MAX_TAGS or any(len(tag) > 128 for tag in clean_tags):
             raise ValueError("tags exceed the configured limits")
 
@@ -58,40 +141,53 @@ class EpisodicMemory:
             text=text,
             tags=clean_tags,
         )
-        encoded = json.dumps(asdict(episode), ensure_ascii=False, separators=(",", ":"))
-        with self.path.open("a", encoding="utf-8") as stream:
-            stream.write(encoded + "\n")
-            stream.flush()
-            import os
-            os.fsync(stream.fileno())
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    """INSERT INTO episodes
+                       (episode_id, observed_at, source, text, tags_json)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    (episode.episode_id, episode.observed_at, episode.source,
+                     episode.text, json.dumps(episode.tags, ensure_ascii=False)),
+                )
+                connection.commit()
+        except sqlite3.DatabaseError as exc:
+            raise OSError("failed to commit episodic memory") from exc
         return episode
 
-    def episodes(self) -> list[Episode]:
-        if not self.path.exists():
-            return []
-        result: list[Episode] = []
-        with self.path.open("r", encoding="utf-8") as stream:
-            for line_number, line in enumerate(stream, 1):
-                if not line.strip():
-                    continue
-                try:
-                    raw = json.loads(line)
-                    result.append(Episode(
-                        episode_id=str(raw["episode_id"]),
-                        observed_at=str(raw["observed_at"]),
-                        source=str(raw["source"]),
-                        text=str(raw["text"]),
-                        tags=tuple(str(tag) for tag in raw.get("tags", ())),
-                    ))
-                except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
-                    raise MemoryCorruptionError(
-                        f"invalid memory record at line {line_number}"
-                    ) from exc
-        return result
+    def episodes(self, *, limit: int | None = None) -> list[Episode]:
+        if limit is not None and (not isinstance(limit, int) or limit < 1):
+            raise ValueError("limit must be a positive integer or None")
+        sql = (
+            "SELECT episode_id, observed_at, source, text, tags_json "
+            "FROM episodes ORDER BY observed_at, episode_id"
+        )
+        params: tuple[object, ...] = ()
+        if limit is not None:
+            sql += " LIMIT ?"
+            params = (limit,)
+        try:
+            with self._connect() as connection:
+                rows = connection.execute(sql, params).fetchall()
+            return [
+                Episode(
+                    episode_id=row["episode_id"],
+                    observed_at=row["observed_at"],
+                    source=row["source"],
+                    text=row["text"],
+                    tags=tuple(json.loads(row["tags_json"])),
+                )
+                for row in rows
+            ]
+        except (sqlite3.DatabaseError, TypeError, json.JSONDecodeError) as exc:
+            raise MemoryCorruptionError("could not read episodic memory") from exc
 
     def search(self, query: str, *, limit: int = 20) -> list[Episode]:
-        if limit < 1:
-            raise ValueError("limit must be positive")
+        if not isinstance(query, str):
+            raise TypeError("query must be a string")
+        if not isinstance(limit, int) or limit < 1:
+            raise ValueError("limit must be a positive integer")
         needle = query.casefold().strip()
         if not needle:
             return []
@@ -101,3 +197,54 @@ class EpisodicMemory:
             or any(needle in tag.casefold() for tag in episode.tags)
         ]
         return matches[-limit:][::-1]
+
+    def upsert_discovery(
+        self, *, subject: str, relation: str, context: str,
+        uncertainty: float, information_gain: float, reason: str,
+    ) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                """INSERT INTO discovery_candidates
+                   (subject, relation, context, uncertainty, information_gain,
+                    reason, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(subject, relation, context) DO UPDATE SET
+                     uncertainty=excluded.uncertainty,
+                     information_gain=excluded.information_gain,
+                     reason=excluded.reason,
+                     updated_at=excluded.updated_at
+                   WHERE excluded.uncertainty * excluded.information_gain >
+                         discovery_candidates.uncertainty *
+                         discovery_candidates.information_gain""",
+                (subject, relation, context, uncertainty, information_gain, reason, now),
+            )
+            connection.commit()
+
+    def discovery_items(self) -> list[dict[str, object]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT subject, relation, context, uncertainty,
+                          information_gain, reason
+                   FROM discovery_candidates"""
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def discard_discovery(self, *, subject: str, relation: str, context: str) -> None:
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                "DELETE FROM discovery_candidates WHERE subject=? AND relation=? AND context=?",
+                (subject, relation, context),
+            )
+            connection.commit()
+
+    def integrity_check(self) -> bool:
+        """Run SQLite's structural integrity check."""
+        try:
+            with self._connect() as connection:
+                rows = connection.execute("PRAGMA integrity_check").fetchall()
+            return len(rows) == 1 and rows[0][0] == "ok"
+        except sqlite3.DatabaseError as exc:
+            raise MemoryCorruptionError("memory integrity check failed") from exc
