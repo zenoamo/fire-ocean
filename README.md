@@ -1,5 +1,7 @@
 # Fire Ocean (ファイアーオーシャン)
 
+[![CI](https://github.com/zenoamo/fire-ocean/actions/workflows/ci.yml/badge.svg)](https://github.com/zenoamo/fire-ocean/actions/workflows/ci.yml)
+
 A personally-built, large-scale AI prototype integrating two earlier
 projects by the same author:
 
