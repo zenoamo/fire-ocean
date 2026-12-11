@@ -1,8 +1,4 @@
-"""Stage 8: orchestration for persistent, reviewable learning.
-
-The coordinator records observations and ranks follow-up questions.  It does
-not silently convert observations into facts or modify the existing graph.
-"""
+"""Orchestration for persistent, reviewable Stage 8 learning."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,11 +18,11 @@ class LearningCycleReport:
 
 
 class ContinualLearner:
-    """A conservative Stage 8 shell around episodic memory and evaluation."""
+    """Conservative coordinator; observations never become graph facts here."""
 
     def __init__(self, memory_path: str | Path) -> None:
         self.memory = EpisodicMemory(memory_path)
-        self.discovery = DiscoveryQueue()
+        self.discovery = DiscoveryQueue(self.memory)
 
     def observe(
         self,
@@ -38,16 +34,13 @@ class ContinualLearner:
         independent_sources: int = 1,
         contradiction_count: int = 0,
     ) -> LearningCycleReport:
-        """Persist an observation and separately assess its evidence.
-
-        The assessment is metadata for prioritization, not a truth verdict.
-        """
-        episode = self.memory.append(text, source=source, tags=tags)
+        """Validate evidence metadata before committing the observation."""
         assessment = assess_evidence(
             evidence_count=evidence_count,
             independent_sources=independent_sources,
             contradiction_count=contradiction_count,
         )
+        episode = self.memory.append(text, source=source, tags=tags)
         return LearningCycleReport(episode=episode, assessment=assessment)
 
     def ask_about(
