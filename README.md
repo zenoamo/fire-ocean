@@ -984,10 +984,42 @@ python examples/benchmark_scale.py
 Repository map: `fire_ocean/` is the package (graph, reservoir,
 model, web cycle, sources, prose extraction, evaluation,
 adversarial fixtures); `examples/` holds runnable demos and
-evaluation scripts; `tests/` holds four consolidated test files;
+evaluation scripts; `tests/` holds the consolidated test files;
 `docs/evaluation-freeze.md` is the frozen evaluation contract.
 See `CONTRIBUTING.md` for the measurement discipline (fixture
 vs. real world separation, freeze rules, no secrets in repo).
+
+## AegisProof-mini integration (security foundation)
+
+Fire Ocean and
+[AegisProof-mini](https://github.com/zenoamo/AegisProof-mini) stay
+**independent repositories** -- no code is copied across.
+AegisProof-mini is used as an external security foundation
+(Poseidon commitments, Groth16 proving, ML-DSA-87) through a
+JSON bridge (`security/aegis_bridge.mjs`, sibling checkout or
+`$AEGISPROOF_MINI_PATH`) and a plain-JSON attestation bundle as
+the exchange format.  Two integrations, both optional and absent
+from CI (bridge tests skip without node + the sibling checkout):
+
+- **Decision attestation** (`fire_ocean/aegis.py`,
+  `security/circuit/decision.circom`): a Groth16 proof that a
+  rival-claim outcome (winner / tie-abstain / rival) is exactly
+  what the predeclared adjudication rule yields on axes bound,
+  with the evidence-set digest, into a public Poseidon
+  commitment -- evidence and axes stay private.  It proves
+  consistency with the committed values, not that the axes were
+  computed correctly from real evidence; human-taught claims are
+  refused rather than attested as axis decisions.
+- **Sealed audit chain**: audit events + provenance snapshots +
+  decision commitments are SHA-256 hash-chained and the head
+  (with length) is signed with ML-DSA-87, so rewriting,
+  reordering, or truncating history after sealing is detected.
+
+Design, trust boundaries, and what is *not* proved:
+`docs/aegis-integration.md`.  Demo:
+`python examples/aegis_decision_demo.py` (first run compiles the
+circuit and runs a development single-contributor ceremony,
+cached in `security/build/`).
 
 ## Security notes (CodeQL alert disposition, 2026-12-11)
 

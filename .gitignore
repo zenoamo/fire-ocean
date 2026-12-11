@@ -24,3 +24,9 @@ credentials*
 .aws/
 .gnupg/
 .ssh/
+
+# AegisProof-mini integration: ceremony/proof artifacts are local
+security/build/
+*.zkey
+*.ptau
+*.wtns

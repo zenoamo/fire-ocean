@@ -59,6 +59,9 @@ from .web_cycle import (ClaimAxes, ClaimEvidence, KnowledgeCycle,
                         extract_triples,
                         seed_graph, simulated_web_source,
                         text_similarity)
+from .aegis import (AegisBridge, AegisError, AegisUnavailable,
+                    DecisionAttestation, SealedLog,
+                    build_attestation, verify_attestation)
 
 __all__ = [
     "ContinualLearner", "LearningCycleReport", "DiscoveryCandidate",
@@ -103,4 +106,7 @@ __all__ = [
     "RelationGraph", "ReversibleChaosReservoir", "RidgeReadout",
     "Triple", "kmeans", "purity_score", "uncertainty_entropy",
     "uncertainty_margin",
+    "AegisBridge", "AegisError", "AegisUnavailable",
+    "DecisionAttestation", "SealedLog",
+    "build_attestation", "verify_attestation",
 ]
