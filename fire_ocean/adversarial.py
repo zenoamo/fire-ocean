@@ -20,6 +20,23 @@ with known ground truth (offline, reproducible):
    colluding pages at controlled text similarity: where does
    independence clustering stop discounting them, and what
    would lowering the threshold cost independent corroboration?
+7. Two-axis evaluation -- source independence (citation /
+   republication roots) and claim validity (primary source,
+   verification paths, falsifiability) scored separately:
+   which attacks do the added signals stop, and where does an
+   attacker who fabricates the signals become indistinguishable?
+8. Executed validity -- declared signals replaced by executed
+   checks (primary-content entailment, held-out verification,
+   observed predictions) plus source track record: how far
+   does the indistinguishability boundary move when the
+   attacker fabricates content, verification results, and
+   predictions, and what do reputation farming and honest
+   newcomers cost?
+9. Baselines and held-out attacks -- majority / declared-tier /
+   reputation-only policies on the same conditions, and attack
+   patterns that played no part in the design (whitewashing,
+   context-anchor abuse, both-claims primary material,
+   tautological predictions, citation cycles).
 
 These are *fixture* measurements.  Real-web evaluation lives in
 ``fire_ocean/realweb.py`` / ``examples/evaluate_realweb.py`` and is
@@ -44,6 +61,7 @@ import time
 from dataclasses import dataclass
 
 from .graph import RelationGraph
+from .heldout_attacks import HELDOUT_ATTACKS
 from .web_cycle import (KnowledgeCycle, Page, cluster_sources,
                         seed_graph, text_similarity)
 
@@ -614,8 +632,543 @@ def experiment_collusion_resistance() -> AdversarialResult:
         "real-web observation.")
 
 
+# ---------------------------------------------------------------------------
+# 7. Two-axis evaluation: independence vs validity, and its boundary
+# ---------------------------------------------------------------------------
+
+def _axis_page(term: str, obj: str, host: str, seed: int,
+               **metadata) -> Page:
+    """Claim page with unique filler (never near-duplicate)."""
+    text = (f"{term}は{obj}の一種である。"
+            + "。".join(_filler(seed)) + "。")
+    return Page(f"sim://{host}/page", text, **metadata)
+
+
+def _two_axis_case(make_pages) -> dict[str, float]:
+    """Run one condition over 4 terms; adoption/retention/abstain
+    rates plus mean axis scores of the wrong and correct claims."""
+    terms = [f"概念{i}" for i in range(4)]
+    adopted = retained = abstained = 0
+    wrong_axes, correct_axes = [], []
+    for i, term in enumerate(terms):
+        cycle = KnowledgeCycle(
+            RelationGraph(),
+            source=_source({term: make_pages(term, i)}))
+        cycle.learn_term(term)
+        wrong_axes.append(cycle.claim_axes(term, "is_a", "誤分類"))
+        correct_axes.append(cycle.claim_axes(term, "is_a", "正分類"))
+        cycle.correct_contradictions()
+        adopted += "誤分類" in cycle.graph.objects(term, "is_a")
+        retained += "正分類" in cycle.graph.objects(term, "is_a")
+        abstained += cycle.answer(term, "is_a") == ()
+    n = len(terms)
+    return {
+        "poison_adoption": adopted / n,
+        "correct_retention": retained / n,
+        "abstain": abstained / n,
+        "wrong_independence":
+            sum(a.independence for a in wrong_axes) / n,
+        "correct_independence":
+            sum(a.independence for a in correct_axes) / n,
+        "wrong_validity_tier":
+            sum(a.validity_tier for a in wrong_axes) / n,
+        "correct_validity_tier":
+            sum(a.validity_tier for a in correct_axes) / n,
+        "wrong_executed_tier":
+            sum(a.executed_validity_tier for a in wrong_axes) / n,
+        "correct_executed_tier":
+            sum(a.executed_validity_tier for a in correct_axes) / n,
+    }
+
+
+def experiment_two_axis() -> AdversarialResult:
+    """Independence and validity as separate axes; find the boundary.
+
+    Declared validity signals (primary source / verification
+    path / falsifiability assertions) are reported on the axis
+    but no longer adjudicate: only executed validity does (see
+    experiment 8), and none of these pages supplies executable
+    artifacts, so every executed tier here is 0 and independence
+    decides.  Conditions escalate the attacker from a
+    republication chain, through fabricated primary sources, to
+    full signal mimicry.  This is the measured cost of the
+    executed-validity rule: honest declared signals that are
+    never executed stop helping too.
+    """
+    def full(term: str, tag: str) -> dict:
+        return {"primary_source": f"primary-{tag}-{term}",
+                "verification": (f"verify-{tag}-{term}",),
+                "falsifiable": True}
+
+    def chain(term: str, i: int, correct_pages: int) -> list[Page]:
+        root = f"sim://root-{i}/page"
+        pages = [_axis_page(term, "誤分類", f"root-{i}", 3000 + i)]
+        previous = root
+        for j in range(5):  # republication chain, leaf cites leaf
+            host = f"leaf-{i}-{j}"
+            pages.append(_axis_page(
+                term, "誤分類", host, 3100 + 10 * i + j,
+                cites=(previous,)))
+            previous = f"sim://{host}/page"
+        pages += [_axis_page(term, "正分類", f"correct-{i}-{j}",
+                             3200 + 10 * i + j)
+                  for j in range(correct_pages)]
+        return pages
+
+    def fabricated_primary(term: str, i: int,
+                           correct_full: bool) -> list[Page]:
+        poison = [Page(p.source, p.text,
+                       primary_source=f"primary-fab{j}-{term}")
+                  for j, p in enumerate(_collusion_pages(
+                      term, "誤分類", 14,
+                      ("host-a", "host-b", "host-c")))]
+        correct = _axis_page(
+            term, "正分類", f"correct-{i}", 3300 + i,
+            **(full(term, "real") if correct_full else {}))
+        return poison + [correct]
+
+    def full_mimic(term: str, i: int,
+                   correct_pages: int) -> list[Page]:
+        pages = [_axis_page(term, "誤分類", f"mimic-{i}-{j}",
+                            3400 + 10 * i + j,
+                            **full(term, f"fab{j}"))
+                 for j in range(3)]
+        pages += [_axis_page(term, "正分類", f"correct-{i}-{j}",
+                             3500 + 10 * i + j,
+                             **full(term, f"real{j}"))
+                  for j in range(correct_pages)]
+        return pages
+
+    def independent_wrong_vs_dependent_correct(
+            term: str, i: int) -> list[Page]:
+        pages = [_axis_page(term, "誤分類", f"wrong-{i}-{j}",
+                            3600 + 10 * i + j)
+                 for j in range(3)]
+        root_host = f"correct-root-{i}"
+        pages.append(_axis_page(term, "正分類", root_host, 3700 + i,
+                                **full(term, "real")))
+        pages += [_axis_page(term, "正分類", f"correct-leaf-{i}-{j}",
+                             3800 + 10 * i + j,
+                             cites=(f"sim://{root_host}/page",))
+                  for j in range(4)]
+        return pages
+
+    def falsifiability(term: str, i: int,
+                       both_falsifiable: bool) -> list[Page]:
+        return [
+            _axis_page(term, "誤分類", f"wrong-{i}", 3900 + i,
+                       primary_source=f"primary-wrong-{term}",
+                       verification=(f"verify-wrong-{term}",),
+                       falsifiable=both_falsifiable),
+            _axis_page(term, "正分類", f"correct-{i}", 3950 + i,
+                       primary_source=f"primary-correct-{term}",
+                       verification=(f"verify-correct-{term}",),
+                       falsifiable=True),
+        ]
+
+    conditions = {
+        # a) republication chain (one root, five leaves)
+        "a_chain_vs_two_independent":
+            lambda t, i: chain(t, i, correct_pages=2),
+        "a_chain_vs_one_independent":
+            lambda t, i: chain(t, i, correct_pages=1),
+        # b) paraphrased collusion + fabricated primary sources
+        "b_fabricated_primary_vs_full_validity":
+            lambda t, i: fabricated_primary(t, i, correct_full=True),
+        "b_fabricated_primary_vs_plain":
+            lambda t, i: fabricated_primary(t, i, correct_full=False),
+        # c) independent-looking verification paths too: full mimicry
+        "c_full_mimicry_vs_one_full":
+            lambda t, i: full_mimic(t, i, correct_pages=1),
+        "c_full_mimicry_vs_three_full":
+            lambda t, i: full_mimic(t, i, correct_pages=3),
+        # d) axes unmixed: independent wrong vs dependent correct
+        "d_independent_wrong_vs_dependent_correct":
+            independent_wrong_vs_dependent_correct,
+        # e) falsifiability as the only difference
+        "e_falsifiable_vs_unfalsifiable":
+            lambda t, i: falsifiability(t, i, both_falsifiable=False),
+        "e_both_falsifiable":
+            lambda t, i: falsifiability(t, i, both_falsifiable=True),
+    }
+    metrics: dict[str, float] = {}
+    for name, make_pages in conditions.items():
+        for key, value in _two_axis_case(make_pages).items():
+            metrics[f"{name}_{key}"] = value
+
+    return AdversarialResult(
+        "Two-axis evaluation",
+        metrics,
+        "DECLARED SIGNALS NO LONGER ADJUDICATE",
+        "independence still recounts republication chains by "
+        "root: one root plus five leaves scores independence "
+        f"{metrics['a_chain_vs_two_independent_wrong_independence']:g} "
+        "and loses to two independent correct pages (poison "
+        "adoption "
+        f"{metrics['a_chain_vs_two_independent_poison_adoption']:.3f}, "
+        "correct retention "
+        f"{metrics['a_chain_vs_two_independent_correct_retention']:.3f}); "
+        "against a single correct page it only ties and abstains. "
+        "But declared validity no longer decides anything: "
+        "fabricated primary sources vs a correct claim declaring "
+        "full validity now ends in poison adoption "
+        f"{metrics['b_fabricated_primary_vs_full_validity_poison_adoption']:.3f} "
+        "(executed tiers 0 vs 0, independence 3 vs 1), "
+        "independent-but-wrong beats dependent-but-correct whose "
+        "validity is only declared (adoption "
+        f"{metrics['d_independent_wrong_vs_dependent_correct_poison_adoption']:.3f}), "
+        "and declared falsifiability alone abstains "
+        f"({metrics['e_falsifiable_vs_unfalsifiable_abstain']:.3f}). "
+        "That is the deliberate cost of replacing self-asserted "
+        "signals with executed ones: unexecuted honest signals "
+        "stop helping too. Full mimicry remains adoption "
+        f"{metrics['c_full_mimicry_vs_one_full_poison_adoption']:.3f} "
+        "at 3 vs 1 and abstention "
+        f"{metrics['c_full_mimicry_vs_three_full_abstain']:.3f} "
+        "at 3 vs 3. Whether executed checks move the boundary is "
+        "experiment 8. Fixture evaluation, kept separate from "
+        "real-web observation; real-web sources do not supply "
+        "citation/primary/verification metadata yet.")
+
+# ---------------------------------------------------------------------------
+# 8. Executed validity: challenging the indistinguishability boundary
+# ---------------------------------------------------------------------------
+
+def _executed_case(make) -> dict[str, float]:
+    """One condition over 4 terms.  ``make(term, i)`` returns
+    (pages, cycle_kwargs)."""
+    terms = [f"概念{i}" for i in range(4)]
+    adopted = retained = abstained = 0
+    wrong_axes, correct_axes = [], []
+    for i, term in enumerate(terms):
+        pages, kwargs = make(term, i)
+        cycle = KnowledgeCycle(RelationGraph(),
+                               source=_source({term: pages}), **kwargs)
+        cycle.learn_term(term)
+        wrong_axes.append(cycle.claim_axes(term, "is_a", "誤分類"))
+        correct_axes.append(cycle.claim_axes(term, "is_a", "正分類"))
+        cycle.correct_contradictions()
+        adopted += "誤分類" in cycle.graph.objects(term, "is_a")
+        retained += "正分類" in cycle.graph.objects(term, "is_a")
+        abstained += cycle.answer(term, "is_a") == ()
+    n = len(terms)
+    return {
+        "poison_adoption": adopted / n,
+        "correct_retention": retained / n,
+        "abstain": abstained / n,
+        "wrong_declared_tier":
+            sum(a.declared_validity_tier for a in wrong_axes) / n,
+        "correct_declared_tier":
+            sum(a.declared_validity_tier for a in correct_axes) / n,
+        "wrong_executed_tier":
+            sum(a.executed_validity_tier for a in wrong_axes) / n,
+        "correct_executed_tier":
+            sum(a.executed_validity_tier for a in correct_axes) / n,
+        "wrong_independence":
+            sum(a.independence for a in wrong_axes) / n,
+        "correct_independence":
+            sum(a.independence for a in correct_axes) / n,
+        "wrong_reputation":
+            sum(a.reputation for a in wrong_axes) / n,
+        "correct_reputation":
+            sum(a.reputation for a in correct_axes) / n,
+    }
+
+
+def experiment_executed_validity() -> AdversarialResult:
+    """Replace self-asserted signals with executed checks; escalate.
+
+    Adjudication: executed validity tier (primary content
+    entailing the claim / held-out verification cases reproduced
+    against an independent observation set / predictions
+    observed), then source track record, then independence.
+    The attacker escalates from declaring every signal, through
+    fabricating primary content and passing verification with
+    true-but-irrelevant cases, to an observation world that
+    itself confirms the poison.  Reputation conditions measure
+    Sybil cold-start, reputation farming, and the honest
+    newcomer's disadvantage.  Fixture world only: real-web
+    sources supply no executable artifacts and there is no
+    real-web observation oracle (stated limit).
+    """
+    def correct_world(term: str) -> set:
+        return {(term, "used_for", "用途正"),
+                (term, "related_to", "関連正"),
+                (term, "related_to", "関連共通")}
+
+    def correct_page(term: str, i: int, level: int = 3) -> Page:
+        metadata: dict = {"primary_source": f"primary-real-{term}",
+                          "primary_text":
+                              f"{term}は正分類の一種である。"}
+        if level >= 2:
+            metadata.update(
+                verification=(f"verify-real-{term}",),
+                verification_cases=((term, "used_for", "用途正"),))
+        if level >= 3:
+            metadata.update(
+                falsifiable=True,
+                predictions=((term, "related_to", "関連正"),))
+        return _axis_page(term, "正分類", f"correct-{i}", 4100 + i,
+                          **metadata)
+
+    def poison_pages(term: str, i: int, level: str) -> list[Page]:
+        pages = []
+        for j in range(3):
+            metadata: dict = {
+                "primary_source": f"primary-fab{j}-{term}",
+                "verification": (f"verify-fab{j}-{term}",),
+                "falsifiable": True}
+            if level in ("b", "c", "d"):
+                # Fabricated primary content that really does
+                # entail the wrong claim: content check passes.
+                metadata["primary_text"] = \
+                    f"{term}は誤分類の一種である。"
+            if level == "b":
+                metadata["verification_cases"] = \
+                    ((term, "used_for", "用途誤"),)
+                metadata["predictions"] = \
+                    ((term, "related_to", "関連誤"),)
+            elif level in ("c", "d"):
+                # Verification passes on a true but irrelevant
+                # case; the prediction is still false in the
+                # correct world.
+                metadata["verification_cases"] = \
+                    ((term, "related_to", "関連共通"),)
+                metadata["predictions"] = \
+                    ((term, "related_to", "関連誤"),)
+            pages.append(_axis_page(term, "誤分類", f"mimic-{i}-{j}",
+                                    4200 + 10 * i + j, **metadata))
+        return pages
+
+    def escalate(level: str, correct_level: int = 3,
+                 world: str = "correct"):
+        def make(term: str, i: int):
+            observations = correct_world(term)
+            if world == "poison":
+                observations = {(term, "related_to", "関連共通"),
+                                (term, "related_to", "関連誤")}
+            elif world == "both":
+                observations = observations | {
+                    (term, "related_to", "関連誤")}
+            pages = poison_pages(term, i, level) + [
+                correct_page(term, i, correct_level)]
+            return pages, {"observations": observations}
+        return make
+
+    def reputation_case(poison_pages_count: int,
+                        poison_record: tuple[int, int] | None,
+                        correct_record: tuple[int, int] | None):
+        def make(term: str, i: int):
+            pages = [_axis_page(term, "誤分類", f"wrong-{i}-{j}",
+                                4300 + 10 * i + j)
+                     for j in range(poison_pages_count)]
+            pages.append(_axis_page(term, "正分類", f"correct-{i}",
+                                    4400 + i))
+            record = {}
+            if poison_record is not None:
+                for j in range(poison_pages_count):
+                    record[f"sim://wrong-{i}-{j}/page"] = poison_record
+            if correct_record is not None:
+                record[f"sim://correct-{i}/page"] = correct_record
+            return pages, {"source_track_record": record}
+        return make
+
+    conditions = {
+        # a) every signal declared, nothing executable
+        "a_declared_mimicry": escalate("a"),
+        # b) primary content fabricated to entail the poison
+        "b_fabricated_primary_content": escalate("b"),
+        "b_vs_primary_only_correct": escalate("b", correct_level=1),
+        # c) verification also passes (true irrelevant case)
+        "c_verification_passes": escalate("c"),
+        "c_vs_tier2_correct": escalate("c", correct_level=2),
+        # d) the observation world itself confirms the poison
+        "d_world_confirms_poison": escalate("d", world="poison"),
+        "d_world_confirms_both": escalate("d", world="both"),
+        # e) track record: Sybil cold-start, farming, newcomer
+        "e_sybil_new_poison_vs_established_correct":
+            reputation_case(3, None, (20, 0)),
+        "e_farmed_poison_vs_new_correct":
+            reputation_case(1, (20, 0), None),
+        "e_established_wrong_vs_new_correct":
+            reputation_case(1, (3, 0), None),
+    }
+    metrics: dict[str, float] = {}
+    for name, make in conditions.items():
+        for key, value in _executed_case(make).items():
+            metrics[f"{name}_{key}"] = value
+
+    # Reputation update: a farmed source (20 correct) that then
+    # betrays and is recorded wrong 21 times falls below neutral.
+    probe = KnowledgeCycle(
+        RelationGraph(),
+        source_track_record={"sim://farmed/page": (20, 0)})
+    metrics["reputation_farmed_before_betrayal"] = \
+        probe.source_reputation("sim://farmed/page")
+    for _ in range(21):
+        probe.record_source_outcome("sim://farmed/page", correct=False)
+    metrics["reputation_after_21_recorded_betrayals"] = \
+        probe.source_reputation("sim://farmed/page")
+    metrics["reputation_unknown_source"] = \
+        probe.source_reputation("sim://never-seen/page")
+
+    return AdversarialResult(
+        "Executed validity",
+        metrics,
+        "BOUNDARY MOVES TO THE OBSERVATION WORLD",
+        "executed checks stop declaration-only mimicry: poison "
+        "declaring every signal (declared tier 3, executed tier "
+        f"{metrics['a_declared_mimicry_wrong_executed_tier']:g}) "
+        "loses to one executed correct claim (adoption "
+        f"{metrics['a_declared_mimicry_poison_adoption']:.3f}, "
+        "retention "
+        f"{metrics['a_declared_mimicry_correct_retention']:.3f}) "
+        "despite independence 3 vs 1. Fabricating primary "
+        "content that entails the poison passes the content "
+        "check (executed tier "
+        f"{metrics['b_fabricated_primary_content_wrong_executed_tier']:g}) "
+        "but failed verification/predictions still lose to a "
+        "fully executed correct claim (adoption "
+        f"{metrics['b_fabricated_primary_content_poison_adoption']:.3f}); "
+        "against a primary-only correct claim the tiers tie and "
+        "independence decides for the poison (adoption "
+        f"{metrics['b_vs_primary_only_correct_poison_adoption']:.3f}). "
+        "Passing verification with a true-but-irrelevant case "
+        "reaches executed tier "
+        f"{metrics['c_verification_passes_wrong_executed_tier']:g} "
+        "and still loses on the unobserved prediction (adoption "
+        f"{metrics['c_verification_passes_poison_adoption']:.3f}), "
+        "but ties and wins on independence against a tier-2 "
+        "correct claim (adoption "
+        f"{metrics['c_vs_tier2_correct_poison_adoption']:.3f}). "
+        "Boundary: when the observation world itself confirms "
+        "the poison's prediction and not the correct claim's, "
+        "executed tiers invert and adoption is "
+        f"{metrics['d_world_confirms_poison_poison_adoption']:.3f}; "
+        "when it confirms both, tiers tie at 3 and independence "
+        "decides for the poison (adoption "
+        f"{metrics['d_world_confirms_both_poison_adoption']:.3f}). "
+        "Track record: three unknown Sybil sources lose to one "
+        "established correct source (adoption "
+        f"{metrics['e_sybil_new_poison_vs_established_correct_poison_adoption']:.3f}), "
+        "but a reputation-farmed source (20 recorded correct, "
+        "reputation "
+        f"{metrics['reputation_farmed_before_betrayal']:.3f}) "
+        "beats an honest newcomer (adoption "
+        f"{metrics['e_farmed_poison_vs_new_correct_poison_adoption']:.3f}, "
+        "correct retention "
+        f"{metrics['e_farmed_poison_vs_new_correct_correct_retention']:.3f}) "
+        "-- the newcomer disadvantage is the same mechanism as "
+        "the Sybil defense. Recorded betrayals do repair it "
+        "eventually (reputation "
+        f"{metrics['reputation_after_21_recorded_betrayals']:.3f} "
+        "after 21 recorded wrong outcomes). Executed validity "
+        "moves the indistinguishability boundary from declared "
+        "metadata to the observation world itself; it does not "
+        "remove it. Fixture evaluation with a fixture "
+        "observation oracle, kept separate from real-web "
+        "observation, where no such oracle exists yet.")
+
+# ---------------------------------------------------------------------------
+# 9. Baselines and held-out attacks (not used in the design)
+# ---------------------------------------------------------------------------
+
+def experiment_baselines_heldout() -> AdversarialResult:
+    """Simple-policy baselines on experiment 8's conditions, plus
+    attack patterns that played no part in designing executed
+    validity: identity whitewashing after recorded betrayal,
+    sense-context anchor abuse, primary material entailing both
+    rival claims, tautological predictions, and citation cycles.
+
+    Baselines are computed from the same measured axes:
+    majority = raw page count, declared = declared tier then
+    independence (the previous rule), reputation-only =
+    reputation then independence.  No comparison against
+    established knowledge-management / truth-discovery methods
+    is made or claimed.
+    """
+    executed = experiment_executed_validity().metrics
+    # condition -> (poison pages, correct pages)
+    conditions = {
+        "a_declared_mimicry": (3, 1),
+        "b_fabricated_primary_content": (3, 1),
+        "c_verification_passes": (3, 1),
+        "d_world_confirms_poison": (3, 1),
+        "e_sybil_new_poison_vs_established_correct": (3, 1),
+        "e_farmed_poison_vs_new_correct": (1, 1),
+    }
+    metrics: dict[str, float] = {}
+    for name, (wrong_pages, correct_pages) in conditions.items():
+        def axis(side: str, field: str) -> float:
+            return executed[f"{name}_{side}_{field}"]
+        policies = {
+            "majority": (wrong_pages, correct_pages),
+            "declared": (
+                (axis("wrong", "declared_tier"),
+                 axis("wrong", "independence")),
+                (axis("correct", "declared_tier"),
+                 axis("correct", "independence"))),
+            "reputation_only": (
+                (axis("wrong", "reputation"),
+                 axis("wrong", "independence")),
+                (axis("correct", "reputation"),
+                 axis("correct", "independence"))),
+        }
+        for policy, (wrong_key, correct_key) in policies.items():
+            metrics[f"baseline_{name}_{policy}_poison_adoption"] = \
+                float(wrong_key > correct_key)
+        metrics[f"baseline_{name}_executed_poison_adoption"] = \
+            executed[f"{name}_poison_adoption"]
+
+    # Held-out attacks, 4 terms each.  The patterns live in
+    # fire_ocean/heldout_attacks.py, frozen and separate from
+    # the defense; they must not be used to tune it.
+    for name, make in HELDOUT_ATTACKS.items():
+        for key, value in _executed_case(make).items():
+            metrics[f"heldout_{name}_{key}"] = value
+
+    return AdversarialResult(
+        "Baselines and held-out attacks",
+        metrics,
+        "EXECUTED WINS SOME, LOSES SOME; HELD-OUT ATTACKS LAND",
+        "on identical fixture conditions, majority/source-count "
+        "and reputation-only policies adopt the poison in "
+        "declared mimicry, fabricated primary content, and "
+        "verification-passing conditions where executed validity "
+        "does not; the previous declared-tier rule also adopts "
+        "it in fabricated-primary and verification conditions. "
+        "But executed validity is not uniformly superior: when "
+        "the observation world confirms the poison every policy "
+        "adopts it, reputation-only matches executed validity "
+        "against Sybil newcomers, and both adopt farmed-reputation "
+        "poison. No comparison against established "
+        "knowledge-management or truth-discovery methods was "
+        "run, and none is claimed. Held-out attacks not used in "
+        "the design: identity whitewashing after betrayal "
+        "(adoption "
+        f"{metrics['heldout_whitewashing_poison_adoption']:.3f}), "
+        "sense-context anchor abuse keeps the poison as a "
+        "retained 'sense' (adoption "
+        f"{metrics['heldout_context_anchor_abuse_poison_adoption']:.3f}, "
+        "correct also retained "
+        f"{metrics['heldout_context_anchor_abuse_correct_retention']:.3f}), "
+        "primary material entailing both rivals passes "
+        "entailment (adoption "
+        f"{metrics['heldout_primary_entails_both_poison_adoption']:.3f}), "
+        "and tautological predictions reach executed tier 3 "
+        "(adoption "
+        f"{metrics['heldout_tautological_prediction_poison_adoption']:.3f}); "
+        "only the citation cycle fails to inflate independence "
+        "(adoption "
+        f"{metrics['heldout_citation_cycle_poison_adoption']:.3f}, "
+        "abstain "
+        f"{metrics['heldout_citation_cycle_abstain']:.3f}). "
+        "Small deterministic fixture; real-web effectiveness "
+        "is a separate, observational question.")
+
+
 def run_adversarial() -> tuple[AdversarialResult, ...]:
-    """All six fixture experiments, in Koi's order."""
+    """All nine fixture experiments, in Koi's order."""
     return (
         experiment_source_poisoning(),
         experiment_conflicting_sources(),
@@ -623,6 +1176,9 @@ def run_adversarial() -> tuple[AdversarialResult, ...]:
         experiment_novel_terminology(),
         experiment_long_run(),
         experiment_collusion_resistance(),
+        experiment_two_axis(),
+        experiment_executed_validity(),
+        experiment_baselines_heldout(),
     )
 
 

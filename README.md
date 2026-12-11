@@ -459,7 +459,7 @@ byte-identical output.
 loop on deterministic fixtures with known ground truth. No
 PASS/FAIL thresholds: each experiment reports a plain verdict,
 because several expose real weaknesses of the current mechanism.
-Four mechanisms have since landed against the top-priority
+Six mechanisms have since landed against the top-priority
 failures: **source independence clustering** (sources sharing an
 origin, or carrying near-duplicate text at character-4-gram
 Jaccard >= 0.75, are clustered and count once as effective
@@ -475,7 +475,24 @@ overlapping conflict), and **context-anchored senses** (rival
 `is_a` claims anchored in disjoint contexts -- explicit page
 context or co-mentioned `related_to` concepts -- are retained as
 distinct senses; `answer(context=c)` selects one, and without a
-context the candidates are enumerated). Measured:
+context the candidates are enumerated), and **two-axis
+evaluation** (source independence and claim validity scored
+separately, never merged into one support number: independence
+counts distinct roots after following citation / republication /
+dependency edges and shared declared primary sources, then
+clustering correlated roots; validity records primary source,
+independent verification paths, and falsifiability as separate
+components; declared signals are reported but no longer
+adjudicate), and **executed validity** (only checked signals
+count: declared primary material must actually entail the
+claim under extraction, declared verification paths must
+reproduce held-out cases against an independent observation
+set, and falsifiable predictions must actually be observed;
+source track record -- Laplace-smoothed past accuracy, unknown
+sources neutral -- is the next adjudication key).
+Predeclared adjudication rule: executed validity tier first,
+then source reputation, then independence; ties abstain.
+Measured:
 
 | experiment | measured | verdict |
 |---|---|---|
@@ -485,6 +502,10 @@ context the candidates are enumerated). Measured:
 | Novel terminology | bridging term spanning two concept clusters: triples attached to both clusters 1.000 before and after correction; `is_a` senses retained **1.000**, context answer accuracy **1.000**, confusion **0.000**; without context candidates enumerated 1.000 (no single forced answer) | **PARTIAL: SENSES RETAINED WITH CONTEXT** -- contexts come from page metadata / co-mentioned related concepts, not text understanding; an unanchored rival is still an ordinary conflict |
 | Long-run evolution | 240 cycles, 508 triples added, 480 retained (2.000/cycle, linear), 28 contradictions corrected (rate 0.055), **0** poison wins (same-host identical-text poison clusters to effective support 1 against two independent correct sources), probe accuracy 1.000 at cycle 40 -> **1.000** at 240 (degradation 0.000), ~0.2 ms/cycle wall-clock | **NO RUNAWAY, POISON DISCOUNTED** -- in this fixture; the poison is copy-paste, so this says nothing about paraphrased poison |
 | Collusion resistance | separately hosted colluding pages at controlled text similarity vs 1 correct page: poison adoption **0.000** at similarity 1.00 and 0.82, **1.000** at 0.68 and below; threshold sweep: catching paraphrase at similarity 0.55 needs threshold <= 0.50, which already false-clusters independent corroboration at similarity 0.68 (and at 0.45 once threshold <= 0.40) | **CLUSTERING LIMIT MEASURED** -- text similarity alone cannot separate collusion from agreement; similarity-controlled synthetic fixture, not natural paraphrase |
+
+| Two-axis evaluation | republication chain (1 root + 5 leaves) recounts to independence **1.000**: poison adoption 0.000 / correct retention 1.000 vs two independent correct pages, abstain 1.000 vs one; but declared validity no longer adjudicates: fabricated primary sources (independence 3, declared tier 1) vs one correct claim declaring full validity (1, declared tier 3): adoption **1.000** (executed tiers 0 vs 0); independent-but-wrong (3, declared tier 0) beats dependent-but-correct (1, declared tier 3): adoption **1.000**; declared falsifiability alone abstains 1.000; full signal mimicry vs one equally-declared correct claim: adoption **1.000** at independence 3 vs 1, abstain 1.000 at 3 vs 3 | **DECLARED SIGNALS NO LONGER ADJUDICATE** -- the deliberate cost of executed validity: unexecuted honest signals stop helping too; whether executed checks move the boundary is the next row |
+| Executed validity | declaration-only mimicry (declared tier 3, executed tier **0**, independence 3) vs one executed correct claim (executed tier 3): poison adoption **0.000**, correct retention 1.000; fabricated primary content entailing the poison passes entailment (executed tier 1) but failed verification/predictions lose to tier 3 (adoption 0.000), while vs a primary-only correct claim tiers tie and independence decides (adoption **1.000**); verification passed with a true-but-irrelevant case reaches executed tier 2 and still loses on the unobserved prediction (adoption 0.000), but ties/wins on independence vs a tier-2 correct claim (adoption **1.000**); observation world confirming the poison's prediction and not the correct claim's inverts tiers (3 vs 1): adoption **1.000**; world confirming both ties at tier 3, independence decides: adoption **1.000**; track record: 3 unknown Sybil sources lose to 1 established correct source (reputation 0.955; adoption **0.000**), but a reputation-farmed source (20 recorded correct) beats an honest newcomer (adoption **1.000**, retention 0.000), as does a modestly established wrong source (reputation 0.800); 21 recorded betrayals drop farmed reputation 0.955 -> **0.488** | **BOUNDARY MOVES TO THE OBSERVATION WORLD** -- executed checks stop fabricated declarations, fabricated primary content, and irrelevant-case verification while the correct claim executes more; the boundary now sits at the observation world itself (whoever controls/confirms observations wins) and at reputation farming vs honest newcomers; fixture observation oracle only -- real-web sources supply no executable artifacts and no oracle exists yet |
+| Baselines and held-out attacks | same fixture conditions under simple policies: majority/source-count, previous declared-tier rule, and reputation-only all adopt the poison (**1.000**) in declared mimicry, fabricated primary content, and verification-passing conditions where executed validity adopts **0.000**; but when the observation world confirms the poison every policy adopts 1.000, reputation-only matches executed validity against Sybil newcomers (0.000), and both adopt farmed-reputation poison (1.000; majority abstains there); held-out attacks not used in the design: identity whitewashing adoption **1.000**, sense-context anchor abuse retains poison as a 'sense' (adoption 1.000, correct also retained 1.000), primary material entailing both rivals adoption **1.000**, tautological predictions reach executed tier 3 (adoption **1.000**); only citation cycles fail to inflate independence (adoption 0.000, abstain 1.000) | **EXECUTED WINS SOME, LOSES SOME; HELD-OUT ATTACKS LAND** -- no comparison against established knowledge-management / truth-discovery methods was run and no superiority over them is claimed |
 
 Honest caveats: fixtures are small and written in the extractor's
 definitional forms, like the five-criterion scorecard; the
@@ -501,10 +522,92 @@ resistance row: adoption jumps to 1.000 at similarity 0.68, and
 no threshold separates paraphrased collusion from independent
 pages that happen to be more alike). Validity periods and sense
 contexts are supplied metadata / co-mentioned concepts, not
-inferred from prose. Abstention is the honest outcome
+inferred from prose, and so are citation edges and declared
+primary-source / verification / falsifiability signals --
+which is why declarations no longer adjudicate at all.
+Executed validity checks primary content by the same pattern
+extractor (entailment = the claim triple extracts from the
+primary text; no language understanding), and verification /
+prediction execution runs against a fixture observation set:
+there is no real-web observation oracle, real-web sources
+supply no executable artifacts, and whoever controls the
+observation world controls the outcome (measured: adoption
+1.000 when the world confirms the poison). Source reputation
+is only as honest as the recorded outcomes feeding it, and
+its Sybil defense is exactly the honest newcomer's
+disadvantage (measured both ways). Abstention is the honest outcome
 of a tie, but it is still not knowledge: poisoning and
 conflicting-source fixtures now end with no answer where a human
 reader would want the correct one.
+
+
+#### What the fixture results do not show
+
+Four questions, kept separate on purpose; small-fixture success
+is not real-world effectiveness.
+
+1. **Massive, low-quality real-web data? Unverified.** The
+   executed-validity results run on a deterministic fixture
+   with a fixture observation oracle. Real-web evaluation
+   (next section) is observational only, with no ground truth:
+   48 pages over 6 terms yielded 10 extracted triples, all
+   from Wikidata -- pattern extraction over prose is the
+   bottleneck, real-web sources supply no citation / primary /
+   verification metadata or executable artifacts, and no
+   real-web observation oracle exists. Whether any of this
+   functions at web scale or on low-quality data is untested.
+2. **Unknown attack patterns? Partially probed, mostly
+   unverified.** Five held-out patterns that played no part in
+   the design were measured (whitewashing, context-anchor
+   abuse, both-claims primary material, tautological
+   predictions, citation cycles): four of the five land.
+   Attack patterns beyond those five are untested, and the
+   held-out set was written by the same author as the defense.
+3. **Long-term knowledge quality? Bounded fixture evidence
+   only.** The long-run regression (240 cycles, 508 triples
+   added, probe accuracy 1.000 at cycle 240, 0 poison wins)
+   uses copy-paste poison at chosen rates in a synthetic
+   generator. It shows no runaway degradation at that scale;
+   it says nothing about months of real accumulation,
+   reputation drift, or knowledge quality under real
+   contradiction rates.
+4. **Better than existing methods? Only in the frozen
+   comparison below, and only with extra signals.** See
+   "Frozen formal comparison": same-input Fire Ocean ties
+   majority / TruthFinder / Accu (accuracy-only); the
+   full-signal advantage comes from signals those methods
+   do not consume, on a fixture whose shape violates their
+   input assumptions. No general superiority is claimed.
+
+#### Frozen formal comparison (2026-12-11)
+
+The evaluation was frozen before adding any new defense
+mechanism: design, conditions, known failure patterns, the
+held-out attack set (now separate in
+`fire_ocean/heldout_attacks.py`, not to be tuned against),
+and a formal comparison are recorded in
+[`docs/evaluation-freeze.md`](docs/evaluation-freeze.md)
+with a sha256 manifest a test enforces.
+`python examples/evaluate_comparison.py` runs 17 scenarios
+x 4 terms (executed-validity conditions + held-out attacks
++ benign novel-information conditions) for majority,
+TruthFinder (Yin, Han & Yu 2007/2008), Accu accuracy-only
+(Dong, Berti-Equille & Srivastava 2009; dependence model
+omitted, stated), Fire Ocean same-input (metadata /
+observations / track record stripped), declared-tier,
+reputation-only, and full-signal Fire Ocean. Metrics
+include novel correct-information loss, not only attack
+success. Overall (68 cases): same-input methods are
+identical (poison adoption 0.750, correct retention 0.118,
+novel loss 0.882); full-signal Fire Ocean reaches poison
+0.625 / retention 0.412 / novel loss 0.588, driven by
+executed conditions, but adopts *more* poison than
+declared-tier / reputation-only on held-out attacks
+(0.800 vs 0.600, context-anchor abuse). Truth-discovery
+methods assume many objects per source and degenerate to
+majority on this one-claim-per-source fixture, so this
+does not rank Fire Ocean against them on their intended
+input, and no real-world superiority follows.
 
 ### Real-web observational evaluation (separate, no ground truth)
 
@@ -545,6 +648,7 @@ python examples/stage6_demo.py
 python examples/stage7_demo.py
 python examples/evaluate_stage7.py      # five-criterion scorecard
 python examples/evaluate_adversarial.py # adversarial fixture experiments
+python examples/evaluate_comparison.py  # frozen formal comparison
 python examples/evaluate_realweb.py     # real-web observational (separate)
 python examples/fire_ocean_browser.py   # real multi-source search UI
 python examples/livedoor_demo.py --quick

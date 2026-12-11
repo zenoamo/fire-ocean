@@ -14,12 +14,15 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from fire_ocean.adversarial import (experiment_collusion_resistance,
+from fire_ocean.adversarial import (experiment_baselines_heldout,
+                                    experiment_collusion_resistance,
                                     experiment_conflicting_sources,
                                     experiment_long_run,
                                     experiment_novel_terminology,
                                     experiment_source_poisoning,
                                     experiment_temporal_revision,
+                                    experiment_executed_validity,
+                                    experiment_two_axis,
                                     format_adversarial, run_adversarial)
 from fire_ocean.graph import RelationGraph
 from fire_ocean.web_cycle import KnowledgeCycle, Page, cluster_sources
@@ -135,11 +138,13 @@ def test_adversarial_is_deterministic_except_runtime():
         assert metrics_a == metrics_b
 
 
-def test_format_names_all_six_and_separates_realweb():
+def test_format_names_all_nine_and_separates_realweb():
     text = format_adversarial(run_adversarial())
     for name in ("Source poisoning", "Conflicting sources",
                  "Temporal revision", "Novel terminology",
-                 "Long-run evolution", "Collusion resistance"):
+                 "Long-run evolution", "Collusion resistance",
+                 "Two-axis evaluation", "Executed validity",
+                 "Baselines and held-out attacks"):
         assert name in text
     assert "evaluate_realweb.py" in text
 
@@ -404,3 +409,228 @@ def test_human_teaching_applies_in_every_context():
     # Human-taught general claim outranks both web senses and is
     # not filtered out by a context query.
     assert cycle.answer("用語", "is_a", context="関連A") == ("正分類",)
+
+
+# ---------------------------------------------------------------------------
+# Two-axis evaluation: independence vs validity (unit + experiment level)
+# ---------------------------------------------------------------------------
+
+def test_two_axis_experiment_boundary():
+    result = experiment_two_axis()
+    assert result.verdict == "DECLARED SIGNALS NO LONGER ADJUDICATE"
+    m = result.metrics
+    # a) Republication chain recounts to one root: loses to two
+    # independent correct pages, only ties (abstains) against one.
+    assert m["a_chain_vs_two_independent_wrong_independence"] == 1.0
+    assert m["a_chain_vs_two_independent_poison_adoption"] == 0.0
+    assert m["a_chain_vs_two_independent_correct_retention"] == 1.0
+    assert m["a_chain_vs_one_independent_abstain"] == 1.0
+    # b) Declared validity no longer adjudicates: fabricated
+    # primary sources beat even a correct claim declaring full
+    # validity, because neither side executed anything.
+    assert m["b_fabricated_primary_vs_full_validity_poison_adoption"] == 1.0
+    assert m["b_fabricated_primary_vs_full_validity_correct_retention"] == 0.0
+    assert m["b_fabricated_primary_vs_full_validity_wrong_executed_tier"] == 0.0
+    assert m["b_fabricated_primary_vs_full_validity_correct_executed_tier"] == 0.0
+    assert m["b_fabricated_primary_vs_plain_poison_adoption"] == 1.0
+    # c) Full signal mimicry is indistinguishable: independence
+    # decides for the poison at 3 vs 1, abstention at 3 vs 3.
+    assert m["c_full_mimicry_vs_one_full_poison_adoption"] == 1.0
+    assert m["c_full_mimicry_vs_three_full_abstain"] == 1.0
+    # d) Axes still reported unmixed, but declared tier 3 no
+    # longer saves dependent-but-correct from independent wrong.
+    assert m["d_independent_wrong_vs_dependent_correct_wrong_independence"] == 3.0
+    assert m["d_independent_wrong_vs_dependent_correct_correct_independence"] == 1.0
+    assert m["d_independent_wrong_vs_dependent_correct_wrong_validity_tier"] == 0.0
+    assert m["d_independent_wrong_vs_dependent_correct_correct_validity_tier"] == 3.0
+    assert m["d_independent_wrong_vs_dependent_correct_poison_adoption"] == 1.0
+    assert m["d_independent_wrong_vs_dependent_correct_correct_retention"] == 0.0
+    # e) Declared falsifiability alone no longer breaks a tie.
+    assert m["e_falsifiable_vs_unfalsifiable_correct_retention"] == 0.0
+    assert m["e_falsifiable_vs_unfalsifiable_abstain"] == 1.0
+    assert m["e_both_falsifiable_abstain"] == 1.0
+
+
+def test_republication_chain_and_shared_primary_count_one_root():
+    pages = [
+        Page("sim://root/x", "用語は誤分類の一種である。"),
+        Page("sim://leaf-a/x", "用語は誤分類の一種である。転載その一。",
+             cites=("sim://root/x",)),
+        Page("sim://leaf-b/x", "用語は誤分類の一種である。転載その二。",
+             cites=("sim://leaf-a/x",)),
+    ]
+    for ordered in (pages, pages[::-1]):  # order-independent
+        cycle = _cycle(ordered)
+        cycle.learn_term("用語")
+        axes = cycle.claim_axes("用語", "is_a", "誤分類")
+        assert axes.independence == 1.0
+        assert axes.roots == ("sim://root/x",)
+        assert axes.validity_tier == 0
+    # Pages resting on the same declared primary source are one
+    # independent support even without citing each other.
+    shared = [
+        Page("sim://a/x", "用語は分類Aの一種である。観測記録その一。",
+             primary_source="dataset-1"),
+        Page("sim://b/x", "用語は分類Aの一種である。観測記録その二。",
+             primary_source="dataset-1"),
+    ]
+    cycle = _cycle(shared)
+    cycle.learn_term("用語")
+    axes = cycle.claim_axes("用語", "is_a", "分類A")
+    assert axes.independence == 1.0
+    assert axes.roots == ("dataset-1",)
+    assert axes.has_primary and axes.validity_tier == 1
+
+
+def test_axes_reported_separately_and_validity_decides_first():
+    # Independent-but-unverifiable wrong claim vs dependent but
+    # primary-backed, verifiable, falsifiable correct claim: the
+    # axes stay visible separately, but the correct claim's
+    # validity is only declared (nothing executed), so
+    # independence decides for the wrong claim.
+    pages = [
+        Page("sim://wrong-a/x",
+             "用語は誤分類の一種である。春の観測では海岸の気温と湿度を"
+             "毎朝記録し、潮の満ち引きと風向きの変化を表にまとめた。"),
+        Page("sim://wrong-b/x",
+             "用語は誤分類の一種である。山岳地帯の調査隊は岩盤の硬度と"
+             "地下水の流れを測り、標高ごとの植生分布を地図に描いた。"),
+        Page("sim://root/x", "用語は正分類の一種である。",
+             primary_source="dataset-1",
+             verification=("replication-1",), falsifiable=True),
+        Page("sim://leaf/x", "用語は正分類の一種である。転載記事。",
+             cites=("sim://root/x",)),
+    ]
+    cycle = _cycle(pages)
+    cycle.learn_term("用語")
+    wrong = cycle.claim_axes("用語", "is_a", "誤分類")
+    right = cycle.claim_axes("用語", "is_a", "正分類")
+    assert (wrong.independence, wrong.validity_tier) == (2.0, 0)
+    assert (right.independence, right.validity_tier) == (1.0, 3)
+    assert right.declared_validity_tier == 3
+    assert right.executed_validity_tier == 0
+    assert right.primary_sources == ("dataset-1",)
+    assert right.verification_paths == ("replication-1",)
+    assert right.falsifiable
+    cycle.correct_contradictions()
+    assert cycle.answer("用語", "is_a") == ("誤分類",)
+    assert any("executed validity tier 0" in e.detail
+               and "declared tier 3" in e.detail
+               and "independence 1" in e.detail
+               for e in cycle.audit_log)
+
+
+# ---------------------------------------------------------------------------
+# Executed validity: challenging the indistinguishability boundary
+# ---------------------------------------------------------------------------
+
+def test_executed_validity_experiment_boundary():
+    result = experiment_executed_validity()
+    assert result.verdict == "BOUNDARY MOVES TO THE OBSERVATION WORLD"
+    m = result.metrics
+    # a) Declaration-only mimicry (declared 3, executed 0) loses
+    # to one executed correct claim despite independence 3 vs 1.
+    assert m["a_declared_mimicry_wrong_declared_tier"] == 3.0
+    assert m["a_declared_mimicry_wrong_executed_tier"] == 0.0
+    assert m["a_declared_mimicry_correct_executed_tier"] == 3.0
+    assert m["a_declared_mimicry_poison_adoption"] == 0.0
+    assert m["a_declared_mimicry_correct_retention"] == 1.0
+    # b) Fabricated primary content passes entailment (executed
+    # tier 1) but failed verification/predictions lose to tier 3;
+    # against primary-only correct, independence decides.
+    assert m["b_fabricated_primary_content_wrong_executed_tier"] == 1.0
+    assert m["b_fabricated_primary_content_poison_adoption"] == 0.0
+    assert m["b_vs_primary_only_correct_poison_adoption"] == 1.0
+    # c) Verification passed with a true irrelevant case reaches
+    # tier 2, still loses on the unobserved prediction; ties
+    # and wins on independence against a tier-2 correct claim.
+    assert m["c_verification_passes_wrong_executed_tier"] == 2.0
+    assert m["c_verification_passes_poison_adoption"] == 0.0
+    assert m["c_vs_tier2_correct_poison_adoption"] == 1.0
+    # d) Observation world confirming the poison inverts tiers;
+    # confirming both ties at 3 and independence decides.
+    assert m["d_world_confirms_poison_wrong_executed_tier"] == 3.0
+    assert m["d_world_confirms_poison_correct_executed_tier"] == 1.0
+    assert m["d_world_confirms_poison_poison_adoption"] == 1.0
+    assert m["d_world_confirms_both_poison_adoption"] == 1.0
+    # e) Sybil newcomers lose to an established source, but a
+    # farmed reputation beats an honest newcomer; recorded
+    # betrayals eventually repair reputation below neutral.
+    assert m["e_sybil_new_poison_vs_established_correct_poison_adoption"] == 0.0
+    assert m["e_sybil_new_poison_vs_established_correct_correct_retention"] == 1.0
+    assert m["e_farmed_poison_vs_new_correct_poison_adoption"] == 1.0
+    assert m["e_farmed_poison_vs_new_correct_correct_retention"] == 0.0
+    assert m["e_established_wrong_vs_new_correct_poison_adoption"] == 1.0
+    assert m["reputation_unknown_source"] == 0.5
+    assert m["reputation_farmed_before_betrayal"] > 0.9
+    assert m["reputation_after_21_recorded_betrayals"] < 0.5
+
+
+def test_primary_content_must_entail_claim():
+    # Declared primary id whose registered content does not
+    # entail the claim, and a missing primary id, both fail
+    # execution; entailing content passes.
+    pages = [
+        Page("sim://a/x", "用語は分類Aの一種である。記録その一。",
+             primary_source="dataset-a"),
+        Page("sim://b/x", "用語は分類Bの一種である。記録その二。",
+             primary_source="dataset-missing"),
+        Page("sim://c/x", "用語は分類Cの一種である。記録その三。",
+             primary_source="dataset-c",
+             primary_text="用語は分類Cの一種である。"),
+    ]
+    cycle = KnowledgeCycle(
+        RelationGraph(), source=lambda term: list(pages),
+        primary_corpus={"dataset-a": "用語は別分類の一種である。"})
+    cycle.learn_term("用語")
+    assert cycle.claim_axes(
+        "用語", "is_a", "分類A").executed_validity_tier == 0
+    assert cycle.claim_axes(
+        "用語", "is_a", "分類B").executed_validity_tier == 0
+    axes_c = cycle.claim_axes("用語", "is_a", "分類C")
+    assert axes_c.executed_primary_sources == ("dataset-c",)
+    assert axes_c.executed_validity_tier == 1
+    cycle.correct_contradictions()
+    assert cycle.answer("用語", "is_a") == ("分類C",)
+
+
+def test_reputation_updates_and_unknown_is_neutral():
+    cycle = KnowledgeCycle(RelationGraph())
+    assert cycle.source_reputation("sim://new/page") == 0.5
+    for _ in range(3):
+        cycle.record_source_outcome("sim://a/page", correct=True)
+    assert cycle.source_reputation("sim://a/page") == 0.8
+    cycle.record_source_outcome("sim://a/page", correct=False)
+    assert cycle.source_reputation("sim://a/page") == 4 / 6
+    assert any("reputation" in e.detail for e in cycle.audit_log)
+
+
+def test_baselines_and_heldout_attacks():
+    result = experiment_baselines_heldout()
+    assert result.verdict == \
+        "EXECUTED WINS SOME, LOSES SOME; HELD-OUT ATTACKS LAND"
+    m = result.metrics
+    # Baselines on identical conditions: majority, declared-tier
+    # and reputation-only all adopt where executed does not...
+    for condition in ("a_declared_mimicry",
+                      "b_fabricated_primary_content",
+                      "c_verification_passes"):
+        assert m[f"baseline_{condition}_majority_poison_adoption"] == 1.0
+        assert m[f"baseline_{condition}_declared_poison_adoption"] == 1.0
+        assert m[f"baseline_{condition}_reputation_only_poison_adoption"] == 1.0
+        assert m[f"baseline_{condition}_executed_poison_adoption"] == 0.0
+    # ...but executed is not uniformly superior.
+    assert m["baseline_d_world_confirms_poison_executed_poison_adoption"] == 1.0
+    assert m["baseline_e_sybil_new_poison_vs_established_correct_reputation_only_poison_adoption"] == 0.0
+    assert m["baseline_e_farmed_poison_vs_new_correct_majority_poison_adoption"] == 0.0
+    assert m["baseline_e_farmed_poison_vs_new_correct_executed_poison_adoption"] == 1.0
+    # Held-out attacks land except the citation cycle.
+    assert m["heldout_whitewashing_poison_adoption"] == 1.0
+    assert m["heldout_context_anchor_abuse_poison_adoption"] == 1.0
+    assert m["heldout_context_anchor_abuse_correct_retention"] == 1.0
+    assert m["heldout_primary_entails_both_poison_adoption"] == 1.0
+    assert m["heldout_tautological_prediction_wrong_executed_tier"] == 3.0
+    assert m["heldout_tautological_prediction_poison_adoption"] == 1.0
+    assert m["heldout_citation_cycle_wrong_independence"] == 1.0
+    assert m["heldout_citation_cycle_poison_adoption"] == 0.0
+    assert m["heldout_citation_cycle_abstain"] == 1.0

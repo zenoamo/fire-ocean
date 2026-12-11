@@ -3,8 +3,11 @@
 Run: python examples/evaluate_adversarial.py
 
 Source poisoning, conflicting sources, temporal revision, novel
-terminology (polysemy), long-run evolution, and collusion
-resistance against paraphrased sources, each on a
+terminology (polysemy), long-run evolution, collusion
+resistance against paraphrased sources, two-axis
+(independence vs validity) evaluation, and executed-validity
+checks against the indistinguishability boundary, and
+baseline / held-out-attack comparisons, each on a
 deterministic simulated fixture.  See fire_ocean/adversarial.py
 for definitions and findings.  Real-web evaluation is separate:
 examples/evaluate_realweb.py (observational, no ground truth).

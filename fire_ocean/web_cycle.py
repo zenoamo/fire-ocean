@@ -28,7 +28,32 @@ Koi's spec, implemented as one closed loop:
    claims anchored in disjoint contexts are retained as distinct
    senses of a polysemous term (``answer(..., context=c)`` picks
    the sense for ``c``; without a context the candidates are
-   enumerated instead of one being forced).
+   enumerated instead of one being forced).  Source independence
+   and claim validity are scored as *separate axes* (see
+   ``ClaimAxes``): independence counts distinct roots after
+   following citation / republication / dependency edges (a
+   republication chain with one root is one independent support,
+   however many leaves it has) and clustering correlated roots;
+   validity records whether the claim rests on a primary source,
+   whether independent verification paths exist, and whether it
+   is falsifiable.  Declared validity signals are reported but
+   no longer adjudicate: only *executed* signals count -- the
+   declared primary material's content is checked to actually
+   entail the claim, declared verification paths must pass
+   held-out cases against an independent observation set, and
+   falsifiable predictions must actually be observed.  The
+   predeclared adjudication rule compares executed validity
+   tier first, then source track record (reputation from past
+   adjudicated outcomes; unknown sources start neutral), then
+   independence; ties abstain.  The axes are kept and reported
+   separately, never re-compressed into one support number.
+   Executed checking moves the indistinguishability boundary --
+   fabricated declarations stop working -- but an attacker who
+   fabricates the primary content, passes verification with
+   true-but-irrelevant cases, and whose predictions the
+   observation world itself confirms is still indistinguishable
+   (measured in the adversarial experiments).  Real-web sources
+   supply neither the metadata nor an observation oracle yet.
 
 Honest scope: the default source is a small built-in *simulated* web
 corpus, deterministic and offline, so tests and the demo reproduce
@@ -72,6 +97,32 @@ class Page:
     the domain/sense the page speaks in.  Both are metadata the
     source supplies; the cycle does not infer dates or senses
     from prose (a stated limit).
+
+    Two-axis evidence metadata (also supplied, never inferred):
+    ``cites`` lists sources this page cites / republishes and
+    ``depends_on`` other explicit source dependencies -- both are
+    edges the independence axis follows back to roots.
+    ``primary_source`` identifies the primary material the claim
+    rests on (``""`` = none declared; a primary page names
+    itself).  ``verification`` lists independent verification
+    path identifiers (replications, datasets, observations by
+    another route).  ``falsifiable`` says the claim states a
+    testable prediction / falsification condition.  These three
+    are *declarations*: reported on the validity axis, but they
+    do not adjudicate by themselves.
+
+    Executable artifacts (checked, not trusted):
+    ``primary_text`` is the fetched content of the declared
+    primary material; it counts only if extraction from it
+    actually entails the claim (a primary corpus registered on
+    the cycle is checked the same way).  ``verification_cases``
+    are held-out (subject, relation, object) cases a declared
+    verification path must reproduce against the cycle's
+    independent observation set.  ``predictions`` are
+    (subject, relation, object) consequences of the claim that
+    must actually be observed.  Real-web sources supply none of
+    this yet, and there is no real-web observation oracle
+    (stated limits).
     """
 
     source: str
@@ -79,6 +130,14 @@ class Page:
     valid_from: float | None = None
     valid_to: float | None = None
     context: str = ""
+    cites: tuple[str, ...] = ()
+    depends_on: tuple[str, ...] = ()
+    primary_source: str = ""
+    verification: tuple[str, ...] = ()
+    falsifiable: bool = False
+    primary_text: str = ""
+    verification_cases: tuple[tuple[str, str, str], ...] = ()
+    predictions: tuple[tuple[str, str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if (self.valid_from is not None and self.valid_to is not None
@@ -324,6 +383,120 @@ def cluster_sources(
 
 
 # ---------------------------------------------------------------------------
+# Two axes: source independence vs claim validity
+# ---------------------------------------------------------------------------
+#
+# The axes are deliberately not merged into one support number.
+#
+# Axis A, independence: evidence pages are joined by their
+# citation / republication / dependency edges and by a shared
+# declared primary source, then correlated components (same
+# origin or near-duplicate text, as in ``cluster_sources``) are
+# merged.  The component count is the independence score: a
+# republication chain with one root scores 1 however many leaves
+# it has, and three pages resting on the same primary source
+# score 1 even if none cites another.
+#
+# Axis B, validity: three signal kinds, recorded separately --
+# a declared primary source, at least one independent
+# verification path, and falsifiability.  The declared validity
+# *tier* is how many kinds are asserted (0..3); the components
+# stay visible alongside it.  Declarations alone no longer
+# adjudicate (an attacker fabricates them for free): each kind
+# also has an *executed* form, checked by the cycle --
+# primary material whose content actually entails the claim,
+# verification cases reproduced against an independent
+# observation set, predictions actually observed.  The
+# executed tier counts only kinds that passed execution.
+#
+# Predeclared adjudication rule (conflict resolution): compare
+# executed validity tier first, then source track record
+# (mean reputation of the evidence sources; unknown = neutral
+# 0.5), then independence; exact ties abstain as contested.
+# Human-taught / pre-existing claims outrank both axes.
+# Rationale: executed checks should beat assertions, a source
+# with a verified history should beat an unknown one at equal
+# executed validity, and independent agreement should break
+# remaining ties.  The honest costs: reputation farming (earn
+# trust, then betray it) and honest newcomers starting below
+# established sources are both real, and an observation world
+# that itself confirms the poison makes executed checks pass
+# for the wrong claim -- the adversarial experiments measure
+# where that boundary sits now.
+
+
+@dataclass(frozen=True)
+class ClaimEvidence:
+    """One page's evidence for a claim, with two-axis metadata."""
+
+    source: str
+    text: str = ""
+    cites: tuple[str, ...] = ()
+    depends_on: tuple[str, ...] = ()
+    primary_source: str = ""
+    verification: tuple[str, ...] = ()
+    falsifiable: bool = False
+    primary_text: str = ""
+    verification_cases: tuple[tuple[str, str, str], ...] = ()
+    predictions: tuple[tuple[str, str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class ClaimAxes:
+    """Independence and validity of one claim, kept separate.
+
+    ``primary_sources`` / ``verification_paths`` / ``falsifiable``
+    are the *declared* signals; the ``executed_*`` fields are the
+    ones that passed execution (content entailment, held-out
+    verification, observed predictions).  ``reputation`` is the
+    mean track-record score of the evidence sources (0..1,
+    unknown sources neutral at 0.5).
+    """
+
+    independence: float
+    roots: tuple[str, ...]
+    primary_sources: tuple[str, ...]
+    verification_paths: tuple[str, ...]
+    falsifiable: bool
+    executed_primary_sources: tuple[str, ...] = ()
+    executed_verification_paths: tuple[str, ...] = ()
+    executed_falsifiable: bool = False
+    reputation: float = 0.5
+
+    @property
+    def has_primary(self) -> bool:
+        return bool(self.primary_sources)
+
+    @property
+    def validity_tier(self) -> int:
+        """Declared validity signal kinds present (0..3).
+
+        Reported for visibility; declarations do not adjudicate.
+        """
+        return (int(self.has_primary)
+                + int(bool(self.verification_paths))
+                + int(self.falsifiable))
+
+    @property
+    def declared_validity_tier(self) -> int:
+        return self.validity_tier
+
+    @property
+    def executed_validity_tier(self) -> int:
+        """Validity signal kinds that passed execution (0..3)."""
+        return (int(bool(self.executed_primary_sources))
+                + int(bool(self.executed_verification_paths))
+                + int(self.executed_falsifiable))
+
+    @property
+    def adjudication_key(self) -> tuple[int, float, float]:
+        """Predeclared comparison: executed validity tier, then
+        source track record, then independence."""
+        return (self.executed_validity_tier, self.reputation,
+                self.independence)
+
+
+# ---------------------------------------------------------------------------
 # Reports
 # ---------------------------------------------------------------------------
 
@@ -349,6 +522,9 @@ class Provenance:
     # context metadata plus related_to objects co-mentioned on the
     # evidence pages.  Empty means unanchored/general.
     contexts: list[str] = field(default_factory=list)
+    # Two-axis evidence metadata, one entry per distinct source,
+    # aligned with ``sources`` / ``evidence``.
+    evidence_meta: list[ClaimEvidence] = field(default_factory=list)
 
     @property
     def context_set(self) -> frozenset[str]:
@@ -396,9 +572,84 @@ class Provenance:
         return cluster_sources(evidence)
 
     @property
+    def axes(self) -> ClaimAxes:
+        """Independence and validity scores, kept as separate axes.
+
+        Independence joins evidence by citation / republication /
+        dependency edges and shared primary sources, then merges
+        components whose pages look correlated (same origin or
+        near-duplicate text).  Deterministic and input-order
+        independent: components and roots are derived from sorted
+        node sets only.
+        """
+        metas = list(self.evidence_meta) or [
+            ClaimEvidence(source, text)
+            for source, text in
+            (self.evidence or [(s, "") for s in self.sources])]
+        nodes = sorted(
+            {m.source for m in metas}
+            | {dep for m in metas for dep in m.cites + m.depends_on}
+            | {m.primary_source for m in metas if m.primary_source})
+        parent = {node: node for node in nodes}
+
+        def find(node: str) -> str:
+            while parent[node] != node:
+                parent[node] = parent[parent[node]]
+                node = parent[node]
+            return node
+
+        def union(a: str, b: str) -> None:
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[max(ra, rb)] = min(ra, rb)
+
+        for meta in metas:
+            for dep in meta.cites + meta.depends_on:
+                union(meta.source, dep)
+            if meta.primary_source:
+                union(meta.source, meta.primary_source)
+        # Merge components whose evidence pages look correlated,
+        # exactly as cluster_sources does within one claim.
+        ordered = sorted(metas, key=lambda m: (m.source, m.text))
+        for i, meta_a in enumerate(ordered):
+            for meta_b in ordered[i + 1:]:
+                if (_origin(meta_a.source) == _origin(meta_b.source)
+                        or _near_duplicate(meta_a.text, meta_b.text)):
+                    union(meta_a.source, meta_b.source)
+        components: dict[str, list[str]] = defaultdict(list)
+        for node in nodes:
+            components[find(node)].append(node)
+        # Roots: terminal nodes (cited/depended-on/primary, with no
+        # outgoing dependency of their own); a component with no
+        # terminal (dependency cycle) reports its smallest node.
+        has_outgoing = {m.source for m in metas
+                        if m.cites or m.depends_on
+                        or (m.primary_source
+                            and m.primary_source != m.source)}
+        roots = []
+        for members in components.values():
+            terminals = sorted(n for n in members
+                               if n not in has_outgoing)
+            roots.extend(terminals or [min(members)])
+        return ClaimAxes(
+            independence=float(len(components)),
+            roots=tuple(sorted(roots)),
+            primary_sources=tuple(sorted(
+                {m.primary_source for m in metas if m.primary_source})),
+            verification_paths=tuple(sorted(
+                {path for m in metas for path in m.verification})),
+            falsifiable=any(m.falsifiable for m in metas))
+
+    @property
     def effective_support(self) -> float:
-        """Independent-evidence count: one per correlated cluster."""
-        return float(len(self.source_clusters))
+        """Independence axis (axis A), kept under its old name.
+
+        One per root component after following citation /
+        dependency edges and clustering correlated sources.  This
+        is *not* the whole adjudication score: validity (axis B)
+        is compared first, see ``ClaimAxes.adjudication_key``.
+        """
+        return self.axes.independence
 
     @property
     def confidence(self) -> float:
@@ -475,13 +726,47 @@ class KnowledgeCycle:
     """Unknown term -> lookup -> extract -> graph -> verify -> correct."""
 
     def __init__(self, graph: RelationGraph | None = None,
-                 source: Source = simulated_web_source) -> None:
+                 source: Source = simulated_web_source,
+                 primary_corpus: dict[str, str] | None = None,
+                 observations: Iterable[Triple | tuple[str, str, str]]
+                 | None = None,
+                 source_track_record: dict[str, tuple[int, int]]
+                 | None = None) -> None:
         self.graph = graph if graph is not None else RelationGraph()
         self.source = source
         self.provenance: dict[tuple[str, str, str], Provenance] = {}
         self.audit_log: list[CycleEvent] = []
         # Triples a human marked wrong: never re-learned from the web.
         self.blocked: set[tuple[str, str, str]] = set()
+        # Executed-validity environment.  ``primary_corpus`` maps a
+        # declared primary-source id to its fetched content;
+        # ``observations`` is the independent observation set
+        # verification cases and predictions are executed against
+        # (a fixture world in experiments; no real-web oracle
+        # exists yet).  ``source_track_record`` maps a source to
+        # (correct, wrong) counts from past adjudicated outcomes.
+        self.primary_corpus = dict(primary_corpus or {})
+        self.observations: set[tuple[str, str, str]] = {
+            (o.subject, o.relation, o.obj) if isinstance(o, Triple)
+            else tuple(o) for o in (observations or ())}
+        self.source_track_record: dict[str, list[int]] = {
+            src: [int(c), int(w)]
+            for src, (c, w) in (source_track_record or {}).items()}
+
+    # -- source track record ---------------------------------------------
+    def record_source_outcome(self, source: str, correct: bool) -> None:
+        """Record one adjudicated outcome for a source's reputation."""
+        record = self.source_track_record.setdefault(source, [0, 0])
+        record[0 if correct else 1] += 1
+        self._log("reputation",
+                  f"{source}: outcome {'correct' if correct else 'wrong'} "
+                  f"(record {record[0]} correct / {record[1]} wrong, "
+                  f"reputation {self.source_reputation(source):.3f})")
+
+    def source_reputation(self, source: str) -> float:
+        """Laplace-smoothed accuracy; unknown sources are neutral."""
+        correct, wrong = self.source_track_record.get(source, (0, 0))
+        return (correct + 1) / (correct + wrong + 2)
 
     def _log(self, step: str, detail: str) -> None:
         self.audit_log.append(CycleEvent(step, detail))
@@ -556,6 +841,15 @@ class KnowledgeCycle:
                 if page.source not in prov.sources:
                     prov.sources.append(page.source)
                     prov.evidence.append((page.source, page.text))
+                    prov.evidence_meta.append(ClaimEvidence(
+                        page.source, page.text, cites=page.cites,
+                        depends_on=page.depends_on,
+                        primary_source=page.primary_source,
+                        verification=page.verification,
+                        falsifiable=page.falsifiable,
+                        primary_text=page.primary_text,
+                        verification_cases=page.verification_cases,
+                        predictions=page.predictions))
                     prov.validity.append(
                         (page.valid_from, page.valid_to))
                     for context in sorted(page_contexts):
@@ -594,6 +888,7 @@ class KnowledgeCycle:
         if who not in prov.sources:
             prov.sources.append(who)
             prov.evidence.append((who, ""))
+            prov.evidence_meta.append(ClaimEvidence(who, ""))
             prov.validity.append((valid_from, valid_to))
         if context and context not in prov.contexts:
             prov.contexts.append(context)
@@ -704,7 +999,110 @@ class KnowledgeCycle:
                                 tuple(prov.validity), prov.status))
         return tuple(entries)
 
+    def _executed_axes(self, prov: Provenance) -> ClaimAxes:
+        """Declared axes plus executed validity and reputation.
+
+        Execution, per evidence page:
+        - primary: the declared primary material's content
+          (page-supplied ``primary_text`` or the registered
+          primary corpus) must extract to a triple set containing
+          the claim -- a missing or non-entailing primary source
+          does not count;
+        - verification: a declared path counts only if its
+          held-out cases are all in the independent observation
+          set and at least one case is about the claim's subject
+          in a different relation (an independent context, not a
+          restatement of the claim);
+        - falsifiability: counts only if the claim's predictions
+          are non-empty and every one is observed.
+        Reputation is the mean track-record score of the distinct
+        evidence sources.
+        """
+        base = prov.axes
+        claim = (prov.triple.subject, prov.triple.relation,
+                 prov.triple.obj)
+        executed_primary: set[str] = set()
+        executed_verification: set[str] = set()
+        executed_falsifiable = False
+        for meta in prov.evidence_meta:
+            if meta.primary_source:
+                content = (meta.primary_text
+                           or self.primary_corpus.get(
+                               meta.primary_source, ""))
+                if content and claim in {
+                        (t.subject, t.relation, t.obj)
+                        for t in extract_triples(content)}:
+                    executed_primary.add(meta.primary_source)
+            if meta.verification and meta.verification_cases:
+                cases = [tuple(c) for c in meta.verification_cases]
+                if (all(c in self.observations for c in cases)
+                        and any(c[0] == claim[0] and c != claim
+                                for c in cases)):
+                    executed_verification.update(meta.verification)
+            if meta.predictions and all(
+                    tuple(p) in self.observations
+                    for p in meta.predictions):
+                executed_falsifiable = True
+        sources = sorted({m.source for m in prov.evidence_meta}
+                         or set(prov.sources))
+        reputation = (sum(self.source_reputation(s) for s in sources)
+                      / len(sources)) if sources else 0.5
+        return ClaimAxes(
+            independence=base.independence, roots=base.roots,
+            primary_sources=base.primary_sources,
+            verification_paths=base.verification_paths,
+            falsifiable=base.falsifiable,
+            executed_primary_sources=tuple(sorted(executed_primary)),
+            executed_verification_paths=tuple(
+                sorted(executed_verification)),
+            executed_falsifiable=executed_falsifiable,
+            reputation=reputation)
+
+    def claim_axes(self, subject: str, relation: str,
+                   obj: str) -> ClaimAxes | None:
+        """Two-axis scores of one claim, or None if untracked.
+
+        Independence (root components) and validity (declared
+        vs executed primary source / verification paths /
+        falsifiability, plus source reputation) are reported
+        separately, never merged into one number.
+        """
+        prov = self.provenance.get((subject, relation, obj))
+        return self._executed_axes(prov) if prov is not None else None
+
     # -- 6. correct contradictions --------------------------------------
+    def _adjudication_key(
+            self, triple: Triple) -> tuple[float, float, float]:
+        """Predeclared rule: executed validity tier, then source
+        track record, then independence.  Declared signals do
+        not adjudicate.  Human-taught and pre-existing triples
+        outrank both axes.
+        """
+        prov = self.provenance.get(
+            (triple.subject, triple.relation, triple.obj))
+        if prov is None or "human" in prov.contributors:
+            return (float(10 ** 6), float(10 ** 6), float(10 ** 6))
+        tier, reputation, independence = \
+            self._executed_axes(prov).adjudication_key
+        return (float(tier), reputation, independence)
+
+    def _axes_detail(self, triple: Triple) -> str:
+        prov = self.provenance.get(
+            (triple.subject, triple.relation, triple.obj))
+        if prov is None or "human" in prov.contributors:
+            return "human/pre-existing provenance"
+        axes = self._executed_axes(prov)
+        return (f"executed validity tier "
+                f"{axes.executed_validity_tier} "
+                f"(declared tier {axes.declared_validity_tier}; "
+                f"executed primary="
+                f"{bool(axes.executed_primary_sources)}, "
+                f"executed verification="
+                f"{len(axes.executed_verification_paths)}, "
+                f"executed falsifiable={axes.executed_falsifiable}), "
+                f"reputation {axes.reputation:.3f}, "
+                f"independence {axes.independence:g}")
+
     def _support(self, triple: Triple) -> float:
         """Effective (independence-discounted) support of a triple."""
         prov = self.provenance.get(
@@ -733,10 +1131,15 @@ class KnowledgeCycle:
 
         Order-independent adjudication on a snapshot of the graph:
 
-        - effective support (correlated sources clustered, see
-          ``cluster_sources``) decides; a strictly stronger rival
-          wins and the weaker triple is removed;
-        - equally supported rivals are *both* withdrawn and marked
+        - the two axes decide by the predeclared rule: executed
+          validity tier (primary content entailing the claim /
+          verification cases reproduced / predictions observed)
+          first, then source track record, then independence
+          (root components after citation / dependency edges and
+          correlated-source clustering); declared-but-unexecuted
+          signals never decide; a strictly stronger rival wins
+          and the weaker triple is removed;
+        - equally scored rivals are *both* withdrawn and marked
           ``contested`` -- the system abstains rather than letting
           arrival order (or alphabetical order) pick a winner;
         - human-taught and pre-existing triples outrank web triples
@@ -805,8 +1208,8 @@ class KnowledgeCycle:
                                     continue
                             reason = (f"{subject} has two {relation} "
                                       f"objects: {a.obj} vs {b.obj}")
-                            support_a = self._support(a)
-                            support_b = self._support(b)
+                            support_a = self._adjudication_key(a)
+                            support_b = self._adjudication_key(b)
                             if support_a > support_b:
                                 decide(b, "removed", a, reason)
                             elif support_b > support_a:
@@ -837,18 +1240,18 @@ class KnowledgeCycle:
                     detail = (
                         f"contested {removed.subject} "
                         f"-[{removed.relation}]-> {removed.obj} removed "
-                        f"from graph (effective support "
-                        f"{self._support(removed):g}); rival {rival.obj} "
-                        f"(effective support {self._support(rival):g}); "
+                        f"from graph ({self._axes_detail(removed)}); "
+                        f"rival {rival.obj} "
+                        f"({self._axes_detail(rival)}); "
                         f"abstaining, no winner by arrival order; "
                         f"{reason}")
                 else:
                     detail = (
                         f"removed {removed.subject} "
                         f"-[{removed.relation}]-> {removed.obj} "
-                        f"(effective support "
-                        f"{self._support(removed):g}); kept {rival.obj} "
-                        f"(effective support {self._support(rival):g}); "
+                        f"({self._axes_detail(removed)}); "
+                        f"kept {rival.obj} "
+                        f"({self._axes_detail(rival)}); "
                         f"{reason}")
                 self._log("correct", detail)
         if not corrections:
