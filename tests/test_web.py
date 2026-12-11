@@ -82,6 +82,7 @@ def test_fixture_fallback_is_labeled():
 import io
 import json
 import tempfile
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from fire_ocean.sources import (LocalCorpusSource, MultiSource,
@@ -136,7 +137,7 @@ def test_wikipedia_source_search_extract_cache_and_offline():
         pages = source("ゼロ知識証明")
         assert len(pages) == 1
         assert pages[0].text == "ゼロ知識証明は暗号技術の一種である。"
-        assert "ja.wikipedia.org" in pages[0].source
+        assert urlsplit(pages[0].source).hostname == "ja.wikipedia.org"
         calls = len(opener.calls)
         source("ゼロ知識証明")  # second time: cache, no new requests
         assert len(opener.calls) == calls
@@ -164,7 +165,7 @@ def test_wikidata_relations_normalized_to_graph_vocabulary():
     assert len(pages) == 1
     assert "ゼロ知識証明は暗号技術の一種である。" in pages[0].text
     assert "ゼロ知識証明は認証に使われる。" in pages[0].text
-    assert "wikidata.org" in pages[0].source
+    assert urlsplit(pages[0].source).hostname == "www.wikidata.org"
 
 
 def test_wiktionary_and_url_fetcher_and_multisource():
