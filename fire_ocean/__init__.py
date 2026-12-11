@@ -1,6 +1,11 @@
 """Fire Ocean: RCS relation graph over a reversible reservoir substrate."""
 
 from .cycle import FireOceanAgent, RelationalWorld
+from .continual import ContinualLearner, LearningCycleReport
+from .discovery import DiscoveryCandidate, DiscoveryQueue
+from .learning_eval import EvaluationReport, compare_predictions
+from .memory import Episode, EpisodicMemory, MemoryCorruptionError
+from .metacognition import EvidenceAssessment, assess_evidence
 from .dialogue import DialogueAgent
 from .encoding import HashEmbedder
 from .evolve import AgentConfig, evolve
@@ -56,6 +61,10 @@ from .web_cycle import (ClaimAxes, ClaimEvidence, KnowledgeCycle,
                         text_similarity)
 
 __all__ = [
+    "ContinualLearner", "LearningCycleReport", "DiscoveryCandidate",
+    "DiscoveryQueue", "EvaluationReport", "compare_predictions",
+    "Episode", "EpisodicMemory", "MemoryCorruptionError",
+    "EvidenceAssessment", "assess_evidence",
     "AdversarialResult", "format_adversarial", "run_adversarial",
     "RealWebObservation", "format_realweb_observation",
     "run_realweb_observation",
