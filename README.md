@@ -722,6 +722,194 @@ hash inputs (no semantic prior tested), and the strongest
 transfer results are carried by supplied structure plus a
 hand-designed rule.  AGI arrival is not judged.
 
+### Autonomous structure discovery / transfer / self-improvement (2026-12-11)
+
+`fire_ocean/autonomy.py` (`python examples/evaluate_autonomy.py`,
+5 seeds, same two synthetic families) attacks the three weak
+points above directly.  This is not AGI and no such claim is
+made; it is measured progress on named failure modes, with the
+remaining failures stated below.
+
+**1. Partition self-discovery.**  Entities are compared by
+relational profile (agreement of objects over co-observed
+relations, shrunk by co-observation count) plus entity-graph
+adjacency; spectral clustering recovers the partition and the
+block count is chosen by eigengap -- no `type` triples, no
+supplied k, no names.  Group-shift unseen combinations:
+self-discovered purity **1.000** (k=6 chosen correctly),
+peer accuracy **1.000**, matching the supplied-type condition
+and replacing the earlier concept-formation result (purity
+0.525, peer 0.167).  Random-partition and majority baselines:
+purity 0.321, peer 0.050, majority 0.046.  Robustness:
+10% flipped training objects -> purity 0.958, peer 0.929;
+25% noise -> purity 0.838, peer 0.692.  Sparse data is the
+limit: at 48 training triples (about one per entity) purity
+collapses to 0.400 / peer 0.167; at 96, purity 1.000 but peer
+coverage-limited accuracy 0.829.  On the ring family discovery
+fails as it should: sector purity 0.383, forced peer accuracy
+0.000, block determinism 0.106 -- sectors are not
+block-deterministic structure and profile agreement cannot
+invent them.
+
+**2. Cross-domain schema transfer.**  What transfers is an
+abstract, name-free schema ("entities form blocks; each
+relation's answer is determined by the block") plus an
+applicability check: block determinism measured on the
+target's own observed triples.  Zero-shot here means no target
+type labels and no relation-name mapping; the partition is
+discovered inside the target.  Renamed target (60 entities,
+5 groups instead of 6, different offsets, every entity /
+relation / object name replaced): schema applied in 5/5 seeds,
+coverage 0.987, accuracy **0.987** vs majority 0.110.  Unseen
+target entities with one support triple each: all assigned to
+a block, accuracy **1.000** vs majority 0.100.  Negative
+transfer is refused, not forced: ring target determinism
+0.106, schema applied 0/5, coverage 0.000 (abstention).
+A 25%-noise target mostly fails the determinism gate
+(applied 1/5, determinism 0.661) -- the gate trades coverage
+for not applying a schema the data does not support.
+
+**3. Self-improvement loop.**  `SelfImprovingAgent` predicts by
+peer analogy over its self-discovered partition, scores
+uncertainty (vote share + entity coverage), actively chooses
+pool queries to observe, revises the partition by
+validation-scored candidate block counts (leave-one-out peer
+accuracy; a revision that validates worse than the current
+structure on the same data is rolled back -- mean 3.2
+rollbacks per run), and detects distribution shift from
+repeated contradictions of established (block, relation)
+modes, forgetting stale triples while keeping a trusted
+grouping.  Held-out accuracy by observations (24 -> 48 -> 72
+-> 96 -> 120): active+revise 0.146 -> 0.279 -> **0.558** ->
+**0.983** -> **1.000**; random selection+revise 0.146 ->
+0.337 -> 0.504 -> 0.946 -> 1.000 (active selection buys
+sample efficiency mid-budget, not a higher ceiling);
+active with structure frozen at the initial 24 observations
+stays at 0.146 -- revision is doing the work.  Distribution
+shift (relation offsets rotate mid-stream, accuracy 0.975
+before): with shift adaptation, 0.100 / 0.354 / **0.896**
+after 16 / 32 / 64 post-shift observations; without
+adaptation 0.075 / 0.142 / 0.258.  Two failure modes were
+found and fixed during development and are worth recording:
+comparing validation scores across different data amounts
+locks in the first sparse partition (comparisons must be on
+the same observed set), and raw error rate on actively
+selected (hardest) queries false-triggers shift detection
+(contradiction of an established mode is the narrower signal).
+
+**4. Planning.**  Breadth-first search over ring transitions
+learned from observed triples (planner supplied, transition
+model learned): success 0.980, mean plan length 5.38 actions,
+vs random walk success 0.825 within 200 steps at mean 59.3
+steps.  This is planning inside a learned deterministic
+transition graph, not open-ended planning.
+
+What still does not work: sparse-observation partition
+discovery (above), ring-family block structure (does not
+exist to discover), noisy-target schema application (gate
+mostly abstains), and everything outside these synthetic
+families -- real-web massive low-quality data, long-term
+knowledge quality, prose extraction precision, and superiority
+over existing methods remain unmeasured, as before.  The
+hand-designed parts are now: profile-similarity form,
+spectral clustering, eigengap k selection, the peer rule, the
+determinism gate, uncertainty score, and BFS.  The partition,
+block count, schema applicability, query choices, revisions,
+rollbacks, and shift response are the system's own.
+
+### Autonomy round 2: sparse discovery, schema selection, noisy gates (2026-12-11)
+
+`fire_ocean/autonomy2.py` (`python examples/evaluate_autonomy2.py`,
+5 seeds) attacks round 1's three measured limits.  Still not
+AGI and no such claim is made; a third synthetic family (binary
+tree hierarchy) is added, also experimenter-supplied.
+
+**1. Sparse-observation partition discovery.**  Inference by
+signature constraint coloring (identical observed profiles =
+one class; classes disagreeing on a co-observed relation
+cannot share a block; minimum coloring by DSATUR, k chosen as
+the smallest colorable count) plus active observation
+(comparability cover of entities under a frequent relation,
+then "bridge" triples: a new relation for a covered entity
+whose (block, relation) cell is unknown).  Peer accuracy by
+observation budget (36 -> 48 -> 64 -> 72 -> 96): random
+observation + round-1 eigengap spectral 0.163 -> **0.167** ->
+0.254 -> 0.221 -> 0.829; random + constraint coloring 0.271 ->
+0.450 -> 0.687 -> 0.767 -> 0.850; active + constraint
+coloring 0.121 -> 0.417 -> **0.821** -> **0.863** -> **1.000**
+(purity 0.654 / pairwise F1 0.377 at 48, purity 0.921 / F1
+0.848 at 64; purity alone rewards over-splitting, hence F1).
+Honest edges: at 48 active does not beat random+constraint
+(0.417 vs 0.450; a cover-fraction ablation shows bridging
+earlier, cover 0.5, reaches 0.529 at 48 but less at 72+,
+while covering everyone first collapses early accuracy to
+0.067 at 48 -- the cover/bridge balance is a horizon
+tradeoff, not a solved constant), and on actively chosen
+data round-1 spectral inference itself recovers (purity
+1.000, peer 0.842 at 64), so much of the gain is *which*
+triples are observed, not only the inference.
+
+**2. Non-block schemas + selection.**  Ring structure is
+cyclic translation (positions on Z_n, each relation a fixed
+step), solved algebraically by scoring candidate step tuples
+against observed edge equations.  Spectral circular
+embedding was tried first and failed (accuracy ~0.36): the
+antipodal relation identifies opposite points, so the
+embedding double-wraps.  Hierarchy is relation composition
+(one base relation whose powers explain other relations).
+The system scores block determinism / cyclic consistency /
+composition coverage on the target's own triples and chooses
+by a declared rule.  Chosen correctly in 5/5 seeds for all
+three families: group -> block (accuracy 1.000, determinism
+1.000, other scores 0.000), ring -> cyclic (accuracy
+**1.000**, consistency 1.000, block determinism 0.106;
+forced block 0.000, forced composition 0.100), tree ->
+composition (accuracy 0.320 at coverage 0.320 on a random
+split where parent edges are often missing; forced block
+0.155, forced cyclic 0.220, majority 0.005).  Renamed tree
+with base relation observed and composed relations given
+half support: base relation correctly identified, held-out
+composed-relation accuracy **1.000** vs majority 0.045 /
+forced block 0.221.  A relation name never observed cannot
+be identified as a power at all -- support is required, as
+with unseen relations before.
+
+**3. Noisy-target schema application.**  At 25% flipped
+objects on the renamed target: raw accuracy 0.593 / coverage
+0.837 / determinism 0.661; iterative mode-consistency
+cleaning gives 0.607 / 0.897 (modest; at 40% noise cleaning
+does not help accuracy, 0.270 vs 0.273).  Gate sweep:
+determinism threshold 0.8 (round 1) applies in 1/5 seeds,
+accuracy 0.133, coverage 0.187; threshold 0.5 applies in
+4/5, accuracy **0.583**, coverage **0.753** -- coverage is
+recovered by accepting the noisy accuracy, not for free
+(one seed's partition collapses entirely, determinism 0.25,
+and no threshold rescues it).  Per-query abstention by
+entity assignment margin trades coverage for conditional
+accuracy: margin >= 1 gives conditional 0.741 at coverage
+0.630, margin >= 3 gives 0.822 at coverage 0.307 (plain
+conditional accuracy 0.708).  Vote-share abstention was
+tried and fails after cleaning (votes become unanimous);
+split-half validation of the gate also fails (half-data
+partitions are too sparse to validate with).
+
+What still does not work: sparse discovery at <= 48
+observations is improved, not solved (best 0.529 peer
+accuracy, cover-fraction dependent); tree prediction
+coverage on random splits (missing parent edges cannot be
+invented); noisy application beyond ~25% (40% accuracy
+0.27); cyclic solving enumerates n^(R-1) step tuples and
+abstains beyond a candidate cap; and everything outside
+these synthetic families -- real-web massive low-quality
+data, long-term knowledge quality, prose extraction
+precision, superiority over existing methods -- remains
+unmeasured.  Hand-designed priors now also include the
+schema forms themselves (block / cyclic translation /
+composition), signature coloring, and active-observation
+scoring; which schema fits, the partition, positions,
+steps, base relation, and query choices are the system's.
+
+
 ## Run
 
 ```bash
@@ -740,6 +928,8 @@ python examples/evaluate_comparison.py  # frozen formal comparison
 python examples/evaluate_realweb.py     # real-web observational (separate)
 python examples/evaluate_prose.py       # prose fixture + real-web observation
 python examples/evaluate_generalization.py # transfer / ablation measurements
+python examples/evaluate_autonomy.py   # self-discovery / schema transfer / self-improvement
+python examples/evaluate_autonomy2.py  # sparse discovery / schema selection / noisy gates
 python examples/fire_ocean_browser.py   # real multi-source search UI
 python examples/livedoor_demo.py --quick
 python examples/benchmark_scale.py
@@ -807,6 +997,12 @@ vs. real world separation, freeze rules, no secrets in repo).
 - Predictions are correlations from a readout; explanations are
   observed graph structure. Neither is a causal claim
   (`causal_claim=False` everywhere).
+- Autonomous structure discovery / schema transfer /
+  self-improvement (`autonomy.py`) are measured only on the
+  two synthetic families.  Partition discovery collapses at
+  sparse budgets (~1 observation/entity), the ring family has
+  no block structure to discover, and noisy targets mostly
+  fail the schema gate.  Real-world generality is unmeasured.
 
 ## License
 
