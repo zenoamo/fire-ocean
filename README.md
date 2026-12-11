@@ -635,6 +635,83 @@ triples: **all 10 added and all 7 surviving came from Wikidata**
 earlier bulk measurement, observed again, not a correctness
 claim about those triples.
 
+### Prose extraction beyond definitional templates (2026-12-11)
+
+The frozen extractor (`web_cycle.extract_triples`, unchanged
+under the evaluation freeze) recognizes definitional sentence
+forms only, which is why real-web prose yielded almost nothing.
+`fire_ocean/prose_extract.py` is a separate, additive extractor
+for ordinary prose (Japanese and English classification /
+location / part-whole / causation / use / origin patterns,
+appositive definitions, clause chaining, omitted subjects
+carried from topic or previous subject).  Negated and hedged
+claims are reported with polarity/modality and excluded from
+asserted triples.  It is not wired into the frozen adjudication
+path, so frozen numbers are unaffected.
+`python examples/evaluate_prose.py` runs both parts below.
+
+Held-out prose fixture (`fire_ocean/prose_fixture.py`, 54 cases,
+46 gold triples, exact-match scoring): old frozen extractor
+precision 0.750 / recall 0.065 / F1 0.120; new prose extractor
+precision 1.000 / recall 1.000 / F1 1.000.  **That perfect
+score is not evidence of real-prose performance**: fixture and
+extractor share an author and a session, so the fixture's forms
+were anticipated by the pattern design.  Treat it as an
+upper-bound sanity check that the patterns do what they claim
+on prose-shaped sentences, including negation/hedging guards.
+
+Real-web observation, separate and without ground truth
+(9 terms, Wikipedia prose vs Wikidata structured sentences):
+27 Wikipedia pages yielded 0 triples with the old extractor
+and 3 with the new one; 7 Wikidata pages yielded 17 with both.
+Prose share of new-extractor triples: 3/20 = 0.150, up from
+0/17 -- but 27 prose pages producing 3 triples (of mixed
+eyeball quality: one plausible classification, one long
+definitional object, one ambiguous pronoun-resolved subject)
+means extraction is still the bottleneck.  Recall on real
+prose remains tiny; precision on real prose is unmeasured
+(no ground truth), and the eyeball sample warns against
+assuming the fixture precision transfers.
+
+### Generalization / transfer measurements (2026-12-11)
+
+`python examples/evaluate_generalization.py` measures how far
+learning carries beyond observed triples on two synthetic,
+experimenter-designed structure families (group-shift, chance
+0.167; ring, chance 0.021), 5 seeds, against majority,
+peer-vote symbolic analogy, trajectory kNN, reservoir readout,
+and a context-ridge baseline without the reservoir.  Headline
+numbers (group-shift): unseen combinations -- peer-vote 1.000,
+trajectory 0.854, readout 0.650, context-ridge 0.329, majority
+0.046; unseen entities -- peer-vote 1.000, readout 0.250,
+context-ridge 0.250; unseen relation -- peer-vote 0.000 with
+no support, 0.592 / 0.958 / 1.000 with 6 / 12 / 24 support
+examples, readout 0.200 / 0.217 / 0.450 / 0.692.  Learning
+curve (train budget 12 -> 144): peer-vote 0.454 -> 1.000,
+readout 0.404 -> 0.650 and non-monotonic in between.
+
+Ablations show what carries this: peer-vote transfer to unseen
+entities collapses to 0.000 without the supplied `type`
+partition or with a wrong peer-relation name, and survives
+consistent type relabeling at 1.000 -- the prior that matters
+is the partition plus the hand-designed analogy rule, not the
+labels.  Without any type prior, concept formation from task
+triples alone reaches purity 0.525 and concept peer-vote
+0.167 (chance) on unseen combinations: the system does not
+discover the partition by itself here.  On the ring family,
+adapted from scratch, every method fails at unseen
+combinations (peer-vote 0.000, readout 0.008).  Zero-shot
+cross-domain transfer is not measured because no such
+mechanism exists: a new domain has new entities, relations,
+and output space.
+
+What this does not show: general learning ability in any
+open-ended sense.  Both families are deterministic synthetic
+structures supplied by the experimenter, names are arbitrary
+hash inputs (no semantic prior tested), and the strongest
+transfer results are carried by supplied structure plus a
+hand-designed rule.  AGI arrival is not judged.
+
 ## Run
 
 ```bash
@@ -650,6 +727,8 @@ python examples/evaluate_stage7.py      # five-criterion scorecard
 python examples/evaluate_adversarial.py # adversarial fixture experiments
 python examples/evaluate_comparison.py  # frozen formal comparison
 python examples/evaluate_realweb.py     # real-web observational (separate)
+python examples/evaluate_prose.py       # prose fixture + real-web observation
+python examples/evaluate_generalization.py # transfer / ablation measurements
 python examples/fire_ocean_browser.py   # real multi-source search UI
 python examples/livedoor_demo.py --quick
 python examples/benchmark_scale.py

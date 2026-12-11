@@ -20,6 +20,11 @@ from .sources import (DuckDuckGoSource, GoogleCSESource, LocalCorpusSource,
                       MultiSource, WikidataSource, WikipediaSource,
                       WiktionarySource, available_sources, bulk_ingest,
                       clean_text, default_browser_source, fetch_url_text)
+from .generalization import (GeneralizationResult,
+                             format_generalization,
+                             run_generalization)
+from .prose_extract import (ProseClaim, extract_prose,
+                            extract_prose_claims, score_extraction)
 from .web_cycle import (ClaimAxes, ClaimEvidence, KnowledgeCycle,
                         Page, cluster_sources,
                         extract_triples,
@@ -37,6 +42,9 @@ __all__ = [
     "WiktionarySource", "available_sources", "bulk_ingest",
     "clean_text", "default_browser_source", "fetch_url_text", "FireOcean", "FireOceanAgent",
     "ClaimAxes", "ClaimEvidence", "Explanation", "HashEmbedder",
+    "GeneralizationResult", "format_generalization",
+    "run_generalization", "ProseClaim", "extract_prose",
+    "extract_prose_claims", "score_extraction",
     "KnowledgeCycle", "Page", "cluster_sources",
     "RLSReadout", "RelationalWorld",
     "evolve", "extract_triples", "seed_graph", "simulated_web_source",

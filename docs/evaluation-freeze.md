@@ -236,7 +236,8 @@ Cannot be claimed:
 
 ## 5. Manifest (sha256 at freeze time)
 
-A test (`tests/test_comparison.py`) checks these hashes.
+A test (in `tests/test_adversarial.py`, formerly `tests/test_comparison.py`
+before the 2026-12-11 test-file consolidation) checks these hashes.
 If a listed file changes, the test fails: unfreeze
 explicitly here instead of drifting silently. This document
 itself is excluded (it cannot hash itself).
