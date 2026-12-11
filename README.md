@@ -649,7 +649,15 @@ appositive definitions, clause chaining, omitted subjects
 carried from topic or previous subject).  Negated and hedged
 claims are reported with polarity/modality and excluded from
 asserted triples.  It is not wired into the frozen adjudication
-path, so frozen numbers are unaffected.
+path by default, so frozen numbers are unaffected.  Opt-in
+connection (2026-12-11): `fire_ocean/extraction.py` provides
+`extract_combined(text, topic=..., prose=True)` (frozen + prose,
+deduplicated; default `prose=False` is exactly the frozen
+extractor) and `ProseKnowledgeCycle`, a `KnowledgeCycle`
+subclass whose `learn_term` also learns prose triples through
+the same provenance / two-axis adjudication / abstention
+machinery.  Choosing that class is the explicit decision;
+real-prose precision remains unmeasured either way.
 `python examples/evaluate_prose.py` runs both parts below.
 
 Held-out prose fixture (`fire_ocean/prose_fixture.py`, 54 cases,
@@ -717,7 +725,8 @@ hand-designed rule.  AGI arrival is not judged.
 ## Run
 
 ```bash
-pip install numpy pytest
+pip install -e ".[dev]"   # numpy + pytest; Python 3.10-3.13
+python -m pytest tests/ -q
 python examples/demo.py
 python examples/stage2_demo.py
 python examples/stage3_demo.py
@@ -734,8 +743,53 @@ python examples/evaluate_generalization.py # transfer / ablation measurements
 python examples/fire_ocean_browser.py   # real multi-source search UI
 python examples/livedoor_demo.py --quick
 python examples/benchmark_scale.py
-python -m pytest tests/ -q
 ```
+
+Repository map: `fire_ocean/` is the package (graph, reservoir,
+model, web cycle, sources, prose extraction, evaluation,
+adversarial fixtures); `examples/` holds runnable demos and
+evaluation scripts; `tests/` holds four consolidated test files;
+`docs/evaluation-freeze.md` is the frozen evaluation contract.
+See `CONTRIBUTING.md` for the measurement discipline (fixture
+vs. real world separation, freeze rules, no secrets in repo).
+
+## Security notes (CodeQL alert disposition, 2026-12-11)
+
+- **SSRF / unbounded reads**: fetching untrusted search-result
+  links goes through `validate_public_url` + a pinned transport:
+  http/https only, no embedded credentials, `localhost`/`*.local`/
+  `*.internal` refused, every DNS answer must be globally routable
+  (loopback/private/link-local incl. cloud metadata/CGNAT/
+  reserved are refused), the socket connects to a validated IP
+  (TLS SNI/verification still use the hostname, so DNS rebinding
+  cannot move the connection inward), and redirects are followed
+  manually (max 5) with each hop re-validated. All HTTP bodies,
+  cache files, corpus records, and downloads are size-capped.
+  One residual: `wikipedia_source` in the frozen `web_cycle.py`
+  still reads its (fixed-host Wikipedia API) response uncapped
+  and interpolates `lang` unvalidated; it is not used by the
+  Browser default path, and fixing it requires explicitly
+  unfreezing the evaluation contract.
+- **Browser UI CSRF/Origin**: the loopback UI embeds a
+  per-process CSRF token in every POST form, verifies it before
+  any state change, refuses foreign `Origin` headers, and
+  allowlists loopback `Host` values (DNS-rebinding defense).
+  Session work is bounded (query/text/field lengths, result and
+  history counts, bulk terms, request body size).
+- **Not access control**: `_origin()` in `web_cycle.py` computes a
+  coarse source-correlation key (registrable host / directory /
+  label) used only to cluster corroborating evidence so copies
+  count once. It never gates access to anything; an Origin-check
+  alert on it is a false positive. It lives in a frozen file, so
+  it is documented here rather than renamed.
+- **External data is never authenticated data**: web-fetched
+  claims enter with provenance and are adjudicated by executed
+  validity checks, source track record, and independence, with
+  abstention on ties; declared signals alone carry no weight and
+  human-taught claims outrank web claims. Evidence-evaluation code
+  treating fetched text as *evidence to be checked* -- not as
+  trusted/authenticated input -- is the design, so a
+  data-authenticity alert there is a false positive.
 
 ## Honest limits
 

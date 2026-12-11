@@ -22,7 +22,8 @@ class Triple:
     confidence: float = 1.0
 
     def __post_init__(self) -> None:
-        if not (self.subject and self.relation and self.obj):
+        if not (self.subject.strip() and self.relation.strip()
+                and self.obj.strip()):
             raise ValueError("triple fields must be non-empty")
         if not 0.0 <= self.confidence <= 1.0:
             raise ValueError("confidence must be between 0.0 and 1.0")
@@ -53,15 +54,24 @@ class RelationGraph:
         self._triples: dict[tuple[str, str, str], Triple] = {}
         self._out: dict[str, list[Triple]] = defaultdict(list)
         self._in: dict[str, list[Triple]] = defaultdict(list)
+        # Maintained indexes so entities/relations are O(result),
+        # not O(graph), on every call (detect_unknown_terms and
+        # the Browser state view call them repeatedly).
+        self._entities: set[str] = set()
+        self._relation_counts: dict[str, int] = defaultdict(int)
         self.observations: list[Triple] = []
 
     def add(self, triple: Triple) -> None:
+        """Add a triple; an observation supersedes an inference."""
         key = (triple.subject, triple.relation, triple.obj)
         existing = self._triples.get(key)
         if existing is None:
             self._triples[key] = triple
             self._out[triple.subject].append(triple)
             self._in[triple.obj].append(triple)
+            self._entities.add(triple.subject)
+            self._entities.add(triple.obj)
+            self._relation_counts[triple.relation] += 1
         elif existing.inferred and not triple.inferred:
             # An actual observation must supersede an earlier inference.
             # Replace the canonical edge in every index so observed-only
@@ -78,8 +88,12 @@ class RelationGraph:
         self.observations.append(triple)
 
     def add_triple(self, subject: str, relation: str, obj: str,
-                   **kw) -> Triple:
-        triple = Triple(subject, relation, obj, **kw)
+                   inferred: bool = False,
+                   confidence: float = 1.0) -> Triple:
+        """Construct and add a triple; returns it."""
+        triple = Triple(subject, relation, obj,
+                        inferred=inferred,
+                        confidence=confidence)
         self.add(triple)
         return triple
 
@@ -96,6 +110,13 @@ class RelationGraph:
         self._out[subject] = [t for t in self._out[subject]
                               if t is not triple]
         self._in[obj] = [t for t in self._in[obj] if t is not triple]
+        self._relation_counts[triple.relation] -= 1
+        if self._relation_counts[triple.relation] <= 0:
+            del self._relation_counts[triple.relation]
+        # An entity leaves the index only when no edge touches it.
+        for entity in (subject, obj):
+            if not self._out.get(entity) and not self._in.get(entity):
+                self._entities.discard(entity)
         return True
 
     def __len__(self) -> int:
@@ -106,16 +127,20 @@ class RelationGraph:
 
     @property
     def entities(self) -> set[str]:
-        return set(self._out) | set(self._in)
+        """All entities touched by at least one stored triple."""
+        return set(self._entities)
 
     @property
     def relations(self) -> set[str]:
-        return {t.relation for t in self._triples.values()}
+        """All relation names present in stored triples."""
+        return set(self._relation_counts)
 
     def outgoing(self, subject: str) -> list[Triple]:
+        """Stored triples with this subject (copy, insertion order)."""
         return list(self._out.get(subject, []))
 
     def objects(self, subject: str, relation: str) -> list[str]:
+        """Objects of (subject, relation, .) triples, insertion order."""
         return [t.obj for t in self._out.get(subject, [])
                 if t.relation == relation]
 
@@ -127,6 +152,10 @@ class RelationGraph:
         Paths are returned shortest-first.  A path existing does not
         mean its start causes its end.
         """
+        if max_depth < 1:
+            raise ValueError("max_depth must be >= 1")
+        if max_paths < 1:
+            raise ValueError("max_paths must be >= 1")
         results: list[tuple[Triple, ...]] = []
         queue: deque[tuple[str, tuple[Triple, ...]]] = deque([(target, ())])
         while queue and len(results) < max_paths:

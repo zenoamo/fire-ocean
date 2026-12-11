@@ -30,9 +30,13 @@ from __future__ import annotations
 
 import hashlib
 import html as html_lib
+import http.client
+import ipaddress
 import json
 import re
 import os
+import socket
+import ssl
 import time
 import urllib.parse
 import urllib.request
@@ -44,6 +48,206 @@ from .web_cycle import KnowledgeCycle, Page
 
 USER_AGENT = ("FireOcean/0.1 (personal research prototype; "
               "https://github.com/zenoamo/fire-ocean)")
+
+# Hard caps so a hostile or broken endpoint cannot exhaust memory:
+# API JSON responses and fetched pages are read up to this many
+# bytes and truncated beyond it.
+MAX_RESPONSE_BYTES = 4_000_000
+MAX_PAGE_CHARS = 20000
+
+# Language codes become hostnames (``{lang}.wikipedia.org``), so
+# they are validated strictly: anything else could inject a
+# different host into the request URL.
+_LANG_RE = re.compile(r"^[a-z]{2,3}(-[a-z]+)?$")
+
+
+def _validate_lang(lang: str) -> str:
+    if not _LANG_RE.match(lang or ""):
+        raise ValueError(f"invalid language code: {lang!r}")
+    return lang
+
+
+def _validate_positive(name: str, value: float,
+                       allow_zero: bool = False) -> float:
+    value = float(value)
+    if value < 0 or (value == 0 and not allow_zero):
+        raise ValueError(f"{name} must be positive, got {value}")
+    return value
+
+
+def _read_capped(resp, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    """Read at most ``limit`` bytes from a response object."""
+    return resp.read(limit)
+
+
+# ---------------------------------------------------------------------------
+# SSRF guard for fetching untrusted URLs (search-result links).
+#
+# ``fetch_url_text`` follows links that come from search engines, so
+# the target is attacker-influencable.  Policy:
+#
+# - http/https only, no embedded credentials, a real hostname;
+# - ``localhost`` / ``*.localhost`` / ``*.local`` / ``*.internal``
+#   names are refused outright;
+# - IP literals and *every* DNS answer must be globally routable
+#   (``ipaddress`` ``is_global``: excludes loopback, private,
+#   link-local incl. cloud metadata 169.254.169.254, CGNAT,
+#   multicast, reserved, unspecified);
+# - the connection is pinned to a validated IP (TLS SNI and
+#   certificate verification still use the original hostname), so
+#   a DNS answer that changes between validation and connect
+#   (rebinding / TOCTOU) cannot redirect the socket inward;
+# - redirects are followed manually, at most ``MAX_REDIRECTS``
+#   hops, and every hop goes through the same validation.
+#
+# Test seam: an injected ``opener`` replaces the transport, so DNS
+# resolution/pinning is skipped for it (the caller owns the
+# transport); scheme/host/IP-literal checks and redirect
+# re-validation still apply.  The production path (no opener)
+# always validates and pins.  ``resolver`` can be injected to
+# unit-test the DNS policy without network access.
+# ---------------------------------------------------------------------------
+
+MAX_REDIRECTS = 5
+_BLOCKED_HOST_SUFFIXES = (".localhost", ".local", ".internal")
+_REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
+
+
+def _is_public_ip(text: str) -> bool:
+    try:
+        return ipaddress.ip_address(text).is_global
+    except ValueError:
+        return False
+
+
+def _default_resolver(host: str, port: int) -> list[str]:
+    infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    seen: list[str] = []
+    for info in infos:
+        ip = info[4][0]
+        if ip not in seen:
+            seen.append(ip)
+    return seen
+
+
+def validate_public_url(
+        url: str,
+        resolver: Callable | None = None) -> tuple | None:
+    """Validate an untrusted URL for fetching.
+
+    Returns ``(parsed, port, ips)`` where ``ips`` is the validated
+    list of globally routable addresses to connect to (empty when
+    ``resolver`` is the explicit ``False`` test seam: structural
+    checks only, no DNS), or ``None`` if the URL must not be
+    fetched.
+    """
+    try:
+        parsed = urllib.parse.urlparse(url)
+        port = parsed.port  # raises on a malformed port
+    except ValueError:
+        return None
+    if parsed.scheme not in ("http", "https"):
+        return None
+    host = parsed.hostname
+    if not host or parsed.username or parsed.password:
+        return None
+    host = host.rstrip(".").lower()
+    if host == "localhost" or host.endswith(_BLOCKED_HOST_SUFFIXES):
+        return None
+    if port is None:
+        port = 443 if parsed.scheme == "https" else 80
+    elif not (1 <= port <= 65535):
+        return None
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass  # a hostname: resolve below
+    else:
+        return (parsed, port, [host]) if _is_public_ip(host) else None
+    if resolver is False:
+        return parsed, port, []
+    try:
+        ips = list((resolver or _default_resolver)(host, port))
+    except Exception:
+        return None
+    if not ips or not all(_is_public_ip(ip) for ip in ips):
+        return None
+    return parsed, port, ips
+
+
+def _pinned_get(parsed, port: int, ips: list[str],
+                timeout: float) -> tuple[int, dict, bytes]:
+    """GET ``parsed`` connecting only to a pre-validated IP."""
+    host = parsed.hostname.rstrip(".")
+    path = parsed.path or "/"
+    if parsed.query:
+        path += "?" + parsed.query
+    last_error: Exception | None = None
+    for ip in ips:
+        conn = None
+        try:
+            sock = socket.create_connection((ip, port), timeout=timeout)
+            if parsed.scheme == "https":
+                sock = ssl.create_default_context().wrap_socket(
+                    sock, server_hostname=host)
+            conn = http.client.HTTPConnection(host, port, timeout=timeout)
+            conn.sock = sock
+            conn.request("GET", path, headers={
+                "User-Agent": USER_AGENT,
+                "Accept-Encoding": "identity",
+                "Connection": "close",
+            })
+            resp = conn.getresponse()
+            body = resp.read(MAX_RESPONSE_BYTES)
+            headers = {k.lower(): v for k, v in resp.getheaders()}
+            return resp.status, headers, body
+        except Exception as exc:  # try the next validated address
+            last_error = exc
+        finally:
+            if conn is not None:
+                conn.close()
+    raise last_error or OSError("no validated address reachable")
+
+
+def _http_get(url: str, timeout: float = 15.0,
+              opener: Callable | None = None,
+              resolver: Callable | None = None) -> bytes | None:
+    """GET an untrusted URL under the SSRF policy above.
+
+    Returns the (size-capped) body on HTTP 200, else ``None``.
+    Redirects are re-validated hop by hop.
+    """
+    for _hop in range(MAX_REDIRECTS + 1):
+        validated = validate_public_url(
+            url, resolver=False if opener is not None
+            and resolver is None else resolver)
+        if validated is None:
+            return None
+        parsed, port, ips = validated
+        try:
+            if opener is not None:
+                request = urllib.request.Request(
+                    url, headers={"User-Agent": USER_AGENT})
+                with opener(request, timeout=timeout) as resp:
+                    status = getattr(resp, "status", None)
+                    if status is None and hasattr(resp, "getcode"):
+                        status = resp.getcode()
+                    headers = getattr(resp, "headers", None)
+                    location = (headers.get("Location")
+                                if headers is not None else None)
+                    body = _read_capped(resp)
+                status = 200 if status is None else status
+            else:
+                status, headers, body = _pinned_get(
+                    parsed, port, ips, timeout)
+                location = headers.get("location")
+        except Exception:
+            return None
+        if status in _REDIRECT_STATUSES and location:
+            url = urllib.parse.urljoin(url, location)
+            continue
+        return body if status == 200 else None
+    return None  # redirect limit exceeded
 
 
 _WIKITEXT_PATTERNS = [
@@ -76,47 +280,56 @@ def default_cache_dir() -> Path:
     return Path(base)
 
 
-class WikipediaSource:
-    """Wikipedia API source with caching and rate-limit respect."""
+class _ApiSource:
+    """Shared cached/rate-limited JSON API plumbing.
 
-    def __init__(self, lang: str = "ja", cache_dir: Path | None = None,
-                 min_interval: float = 1.0, max_results: int = 3,
-                 timeout: float = 15.0,
+    Used by the Wikipedia/Wikidata/Wiktionary sources.  Responses
+    are size-capped (``MAX_RESPONSE_BYTES``); any network or parse
+    failure returns ``None`` so callers degrade to "not learned"
+    instead of crashing.
+    """
+
+    def __init__(self, host: str, cache_name: str,
+                 cache_dir: Path | None = None,
+                 min_interval: float = 1.0, timeout: float = 15.0,
                  opener: Callable | None = None) -> None:
-        self.lang = lang
+        self.host = host
         self.cache_dir = (cache_dir if cache_dir is not None
-                          else default_cache_dir() / "wikipedia")
-        self.min_interval = float(min_interval)
-        self.max_results = int(max_results)
-        self.timeout = float(timeout)
-        self._opener = opener or urllib.request.urlopen
+                          else default_cache_dir() / cache_name)
+        self.min_interval = _validate_positive(
+            "min_interval", min_interval, allow_zero=True)
+        self.timeout = _validate_positive("timeout", timeout)
+        self._opener = opener
         self._last_request = 0.0
         self.requests_made = 0
         self.cache_hits = 0
 
-    # -- HTTP with cache + rate limit ------------------------------------
     def _api(self, params: dict) -> dict | None:
         params = {**params, "format": "json"}
-        url = (f"https://{self.lang}.wikipedia.org/w/api.php?"
+        url = (f"https://{self.host}/w/api.php?"
                + urllib.parse.urlencode(params))
         cache_file = self.cache_dir / (
             hashlib.sha256(url.encode()).hexdigest() + ".json")
         if cache_file.exists():
             self.cache_hits += 1
             try:
-                return json.loads(cache_file.read_text(encoding="utf-8"))
+                with open(cache_file, "rb") as fh:
+                    cached = fh.read(MAX_RESPONSE_BYTES + 1)
+                if len(cached) <= MAX_RESPONSE_BYTES:
+                    return json.loads(cached.decode("utf-8"))
             except (OSError, ValueError):
-                pass  # corrupt cache: refetch
+                pass  # corrupt/oversized cache: refetch
         wait = self.min_interval - (time.monotonic() - self._last_request)
         if wait > 0:
             time.sleep(wait)
-        request = urllib.request.Request(
-            url, headers={"User-Agent": USER_AGENT})
         try:
             self._last_request = time.monotonic()
             self.requests_made += 1
-            with self._opener(request, timeout=self.timeout) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
+            body = _http_get(url, timeout=self.timeout,
+                             opener=self._opener)
+            if body is None:
+                return None
+            payload = json.loads(body.decode("utf-8"))
         except Exception:
             return None  # offline / API error: graceful, no crash
         try:
@@ -127,6 +340,23 @@ class WikipediaSource:
             pass
         return payload
 
+
+class WikipediaSource(_ApiSource):
+    """Wikipedia API source with caching and rate-limit respect."""
+
+    def __init__(self, lang: str = "ja", cache_dir: Path | None = None,
+                 min_interval: float = 1.0, max_results: int = 3,
+                 timeout: float = 15.0,
+                 opener: Callable | None = None) -> None:
+        self.lang = _validate_lang(lang)
+        super().__init__(f"{self.lang}.wikipedia.org", "wikipedia",
+                         cache_dir=cache_dir,
+                         min_interval=min_interval, timeout=timeout,
+                         opener=opener)
+        if int(max_results) < 1:
+            raise ValueError("max_results must be >= 1")
+        self.max_results = int(max_results)
+
     # -- source interface --------------------------------------------------
     def __call__(self, term: str) -> list[Page]:
         search = self._api({
@@ -136,7 +366,8 @@ class WikipediaSource:
         if not search:
             return []
         titles = [hit["title"] for hit in
-                  search.get("query", {}).get("search", [])]
+                  search.get("query", {}).get("search", [])
+                  if isinstance(hit, dict) and hit.get("title")]
         if not titles:
             return []
         extracts = self._api({
@@ -154,7 +385,7 @@ class WikipediaSource:
                 pages.append(Page(
                     f"https://{self.lang}.wikipedia.org/wiki/"
                     f"{urllib.parse.quote(title)}",
-                    clean_text(text)[:20000]))
+                    clean_text(text)[:MAX_PAGE_CHARS]))
         return pages
 
     def category_members(self, category: str,
@@ -168,7 +399,8 @@ class WikipediaSource:
         if not payload:
             return []
         return [m["title"] for m in
-                payload.get("query", {}).get("categorymembers", [])]
+                payload.get("query", {}).get("categorymembers", [])
+                if isinstance(m, dict) and m.get("title")]
 
 
 class LocalCorpusSource:
@@ -189,14 +421,26 @@ class LocalCorpusSource:
             with open(self.path, "rb") as fh:
                 while True:
                     offset = fh.tell()
-                    line = fh.readline()
+                    # Cap each line: one hostile/huge record must
+                    # not be loaded whole just to index its title.
+                    line = fh.readline(MAX_RESPONSE_BYTES + 1)
                     if not line:
                         break
+                    if len(line) > MAX_RESPONSE_BYTES:
+                        # Skip the rest of the oversized line.
+                        while not line.endswith(b"\n"):
+                            line = fh.readline(MAX_RESPONSE_BYTES)
+                            if not line:
+                                break
+                        continue
                     try:
                         title = json.loads(line)["title"]
                     except (ValueError, KeyError, TypeError):
                         continue
                     self._offsets.setdefault(title, offset)
+        elif not self.path.exists():
+            raise FileNotFoundError(
+                f"LocalCorpusSource path does not exist: {self.path}")
         else:
             raise ValueError(
                 "LocalCorpusSource needs a directory of .txt files "
@@ -211,19 +455,23 @@ class LocalCorpusSource:
     def __call__(self, term: str) -> list[Page]:
         if term in self._files:
             try:
-                text = self._files[term].read_text(
-                    encoding="utf-8", errors="ignore")
+                with open(self._files[term], "rb") as fh:
+                    # Only MAX_PAGE_CHARS survive anyway; read a
+                    # bounded prefix (4 bytes/char worst case).
+                    text = fh.read(MAX_PAGE_CHARS * 4).decode(
+                        "utf-8", errors="ignore")
             except OSError:
                 return []
-            return [Page(str(self._files[term]), text[:20000])]
+            return [Page(str(self._files[term]), text[:MAX_PAGE_CHARS])]
         if term in self._offsets:
             try:
                 with open(self.path, "rb") as fh:
                     fh.seek(self._offsets[term])
-                    record = json.loads(fh.readline())
+                    record = json.loads(
+                        fh.readline(MAX_RESPONSE_BYTES + 1))
             except (OSError, ValueError):
                 return []
-            text = clean_text(str(record.get("text", "")))[:20000]
+            text = clean_text(str(record.get("text", "")))[:MAX_PAGE_CHARS]
             return [Page(f"{self.path}#{term}", text)] if text else []
         return []
 
@@ -295,55 +543,6 @@ _RELATION_SENTENCE = {
 }
 
 
-class _ApiSource:
-    """Shared cached/rate-limited JSON API plumbing."""
-
-    def __init__(self, host: str, cache_name: str,
-                 cache_dir: Path | None = None,
-                 min_interval: float = 1.0, timeout: float = 15.0,
-                 opener: Callable | None = None) -> None:
-        self.host = host
-        self.cache_dir = (cache_dir if cache_dir is not None
-                          else default_cache_dir() / cache_name)
-        self.min_interval = float(min_interval)
-        self.timeout = float(timeout)
-        self._opener = opener or urllib.request.urlopen
-        self._last_request = 0.0
-        self.requests_made = 0
-        self.cache_hits = 0
-
-    def _api(self, params: dict) -> dict | None:
-        params = {**params, "format": "json"}
-        url = f"https://{self.host}/w/api.php?" + urllib.parse.urlencode(params)
-        cache_file = self.cache_dir / (
-            hashlib.sha256(url.encode()).hexdigest() + ".json")
-        if cache_file.exists():
-            self.cache_hits += 1
-            try:
-                return json.loads(cache_file.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                pass
-        wait = self.min_interval - (time.monotonic() - self._last_request)
-        if wait > 0:
-            time.sleep(wait)
-        request = urllib.request.Request(
-            url, headers={"User-Agent": USER_AGENT})
-        try:
-            self._last_request = time.monotonic()
-            self.requests_made += 1
-            with self._opener(request, timeout=self.timeout) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-        except Exception:
-            return None
-        try:
-            self.cache_dir.mkdir(parents=True, exist_ok=True)
-            cache_file.write_text(json.dumps(payload, ensure_ascii=False),
-                                  encoding="utf-8")
-        except OSError:
-            pass
-        return payload
-
-
 class WikidataSource(_ApiSource):
     """Structured relations from Wikidata, normalized to graph vocabulary.
 
@@ -355,7 +554,7 @@ class WikidataSource(_ApiSource):
 
     def __init__(self, lang: str = "ja", **kw) -> None:
         super().__init__("www.wikidata.org", "wikidata", **kw)
-        self.lang = lang
+        self.lang = _validate_lang(lang)
 
     def __call__(self, term: str) -> list[Page]:
         search = self._api({
@@ -405,6 +604,7 @@ class WiktionarySource(_ApiSource):
     """Definitions from Wiktionary (plain-text extracts, cleaned)."""
 
     def __init__(self, lang: str = "ja", **kw) -> None:
+        lang = _validate_lang(lang)
         super().__init__(f"{lang}.wiktionary.org", "wiktionary", **kw)
         self.lang = lang
 
@@ -419,27 +619,32 @@ class WiktionarySource(_ApiSource):
             if text:
                 pages.append(Page(
                     f"https://{self.lang}.wiktionary.org/wiki/"
-                    f"{urllib.parse.quote(term)}", text[:20000]))
+                    f"{urllib.parse.quote(term)}", text[:MAX_PAGE_CHARS]))
         return pages
 
 
 def fetch_url_text(url: str, timeout: float = 15.0,
-                   opener: Callable | None = None) -> Page | None:
-    """Generic web page -> readable plain text (tags/scripts stripped)."""
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT})
-    try:
-        with (opener or urllib.request.urlopen)(
-                request, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8", errors="ignore")
-    except Exception:
+                   opener: Callable | None = None,
+                   resolver: Callable | None = None) -> Page | None:
+    """Generic web page -> readable plain text (tags/scripts stripped).
+
+    Result links come from search engines and are not trusted, so
+    fetching goes through the SSRF guard above: http/https only
+    (``file://`` must never reach the transport), every DNS answer
+    globally routable, connection pinned to a validated IP, and
+    redirects re-validated hop by hop.
+    """
+    body = _http_get(url, timeout=timeout, opener=opener,
+                     resolver=resolver)
+    if body is None:
         return None
+    raw = body.decode("utf-8", errors="ignore")
     raw = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw,
                  flags=re.S | re.I)
     text = clean_text(re.sub(r"<[^>]+>", "\n", raw))
     text = "\n".join(line.strip() for line in text.splitlines()
                      if line.strip())
-    return Page(url, text[:20000]) if text else None
+    return Page(url, text[:MAX_PAGE_CHARS]) if text else None
 
 
 class MultiSource:
@@ -530,10 +735,12 @@ class GoogleCSESource:
         # Keys come from the environment only; never hardcoded.
         self.api_key = api_key or os.environ.get("GOOGLE_CSE_API_KEY")
         self.cx = cx or os.environ.get("GOOGLE_CSE_CX")
+        if int(max_results) < 1:
+            raise ValueError("max_results must be >= 1")
         self.max_results = int(max_results)
         self.fetch_pages = fetch_pages
-        self.timeout = float(timeout)
-        self._opener = opener or urllib.request.urlopen
+        self.timeout = _validate_positive("timeout", timeout)
+        self._opener = opener
 
     @property
     def available(self) -> bool:
@@ -552,11 +759,12 @@ class GoogleCSESource:
             "num": str(min(self.max_results, 10)),
         })
         url = f"https://www.googleapis.com/customsearch/v1?{query}"
-        request = urllib.request.Request(
-            url, headers={"User-Agent": USER_AGENT})
         try:
-            with self._opener(request, timeout=self.timeout) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
+            body = _http_get(url, timeout=self.timeout,
+                             opener=self._opener)
+            if body is None:
+                return []
+            payload = json.loads(body.decode("utf-8"))
         except Exception:
             return []
         pages = []
@@ -589,11 +797,14 @@ class DuckDuckGoSource:
                  opener: Callable | None = None) -> None:
         self.cache_dir = (cache_dir if cache_dir is not None
                           else default_cache_dir() / "duckduckgo")
-        self.min_interval = float(min_interval)
+        self.min_interval = _validate_positive(
+            "min_interval", min_interval, allow_zero=True)
+        if int(max_results) < 1:
+            raise ValueError("max_results must be >= 1")
         self.max_results = int(max_results)
         self.fetch_pages = fetch_pages
-        self.timeout = float(timeout)
-        self._opener = opener or urllib.request.urlopen
+        self.timeout = _validate_positive("timeout", timeout)
+        self._opener = opener
         self._last_request = 0.0
         self.requests_made = 0
         self.cache_hits = 0
@@ -613,19 +824,22 @@ class DuckDuckGoSource:
             hashlib.sha256(url.encode()).hexdigest() + ".html")
         if cache_file.exists():
             self.cache_hits += 1
-            raw = cache_file.read_text(encoding="utf-8", errors="ignore")
+            with open(cache_file, "rb") as fh:
+                raw = fh.read(MAX_RESPONSE_BYTES).decode(
+                    "utf-8", errors="ignore")
         else:
             wait = self.min_interval - (time.monotonic()
                                         - self._last_request)
             if wait > 0:
                 time.sleep(wait)
-            request = urllib.request.Request(
-                url, headers={"User-Agent": USER_AGENT})
             try:
                 self._last_request = time.monotonic()
                 self.requests_made += 1
-                with self._opener(request, timeout=self.timeout) as resp:
-                    raw = resp.read().decode("utf-8", errors="ignore")
+                body = _http_get(url, timeout=self.timeout,
+                                 opener=self._opener)
+                if body is None:
+                    return []
+                raw = body.decode("utf-8", errors="ignore")
             except Exception:
                 return []
             try:

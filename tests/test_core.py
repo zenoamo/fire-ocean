@@ -458,3 +458,49 @@ def test_later_inference_does_not_downgrade_observation():
 
     assert graph.outgoing("a") == [observed]
     assert graph.backward_paths("b").paths == ((observed,),)
+
+
+# --- graph/encoding hardening (2026-12-11 improvements) ---
+
+from fire_ocean.encoding import HashEmbedder as _HashEmbedder
+
+
+def test_graph_entity_relation_indexes_track_removal():
+    graph = RelationGraph()
+    graph.add_triple("a", "r1", "b")
+    graph.add_triple("a", "r2", "c")
+    assert graph.entities == {"a", "b", "c"}
+    assert graph.relations == {"r1", "r2"}
+    assert graph.remove("a", "r1", "b")
+    assert graph.entities == {"a", "c"}
+    assert graph.relations == {"r2"}
+    assert graph.remove("a", "r2", "c")
+    assert graph.entities == set()
+    assert graph.relations == set()
+
+
+def test_graph_rejects_whitespace_fields_and_bad_search_bounds():
+    with pytest.raises(ValueError):
+        Triple(" ", "r", "b")
+    graph = RelationGraph()
+    graph.add_triple("a", "r", "b")
+    with pytest.raises(ValueError):
+        graph.backward_paths("b", max_depth=0)
+    with pytest.raises(ValueError):
+        graph.backward_paths("b", max_paths=0)
+
+
+def test_hash_embedder_validates_dim_and_bounds_cache():
+    with pytest.raises(ValueError):
+        _HashEmbedder(0)
+    embedder = _HashEmbedder(8, cache_size=3)
+    for token in "abcde":
+        embedder.embed(token)
+    assert len(embedder._cache) == 3
+    # Eviction only costs a recompute: vectors stay deterministic.
+    assert (embedder.embed("a") == _HashEmbedder(8).embed("a")).all()
+
+
+def test_make_dataset_validates_n_test():
+    with pytest.raises(ValueError):
+        make_dataset(n_test=10_000)

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fire-ocean"
+version = "0.1.0"
+description = "RCS relation graph over a reversible chaos reservoir substrate (research prototype, not AGI)"
+readme = "README.md"
+license = { text = "GPL-3.0-only" }
+requires-python = ">=3.10"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.urls]
+Repository = "https://github.com/zenoamo/fire-ocean"
+
+[tool.setuptools.packages.find]
+include = ["fire_ocean*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

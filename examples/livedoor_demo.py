@@ -65,7 +65,18 @@ def corpus_path() -> str:
     path = os.path.join(cache, "ldcc-20140209.tar.gz")
     if not os.path.exists(path):
         print(f"downloading corpus to {path} ...")
-        urllib.request.urlretrieve(CORPUS_URL, path)
+        # Stream with a hard size cap instead of urlretrieve's
+        # unbounded download (CWE-400).
+        limit = 512 * 1024 * 1024
+        total = 0
+        with urllib.request.urlopen(CORPUS_URL, timeout=60) as resp, \
+                open(path + ".part", "wb") as out:
+            while chunk := resp.read(1024 * 1024):
+                total += len(chunk)
+                if total > limit:
+                    raise ValueError("corpus download exceeds size cap")
+                out.write(chunk)
+        os.replace(path + ".part", path)
     return path
 
 
@@ -77,7 +88,9 @@ def load_docs(path: str) -> list[tuple[str, str]]:
             parts = member.name.split("/")
             if (len(parts) == 3 and parts[2].endswith(".txt")
                     and parts[2] != "LICENSE.txt"):
-                text = tf.extractfile(member).read().decode(
+                if member.size > 4_000_000:
+                    continue  # cap per-article reads (CWE-400)
+                text = tf.extractfile(member).read(4_000_000).decode(
                     "utf-8", errors="ignore")
                 lines = text.splitlines()
                 docs.append((parts[1], "\n".join(lines[2:])))

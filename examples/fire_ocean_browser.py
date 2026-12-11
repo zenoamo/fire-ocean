@@ -19,11 +19,24 @@ from urllib.parse import parse_qs
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from fire_ocean.browser import BrowserSession
+from fire_ocean.browser import (BrowserSession, csrf_token_valid,
+                                host_allowed, make_csrf_token,
+                                origin_allowed)
 from fire_ocean.web_cycle import simulated_web_source
 
 SESSION: BrowserSession | None = None
 LAST_RESULTS: list = []
+# Per-process CSRF token: embedded in every POST form, verified
+# before any state change.  Together with the Host allowlist and
+# Origin check below, this stops other websites the user visits
+# from driving this loopback UI (CSRF / DNS rebinding).
+CSRF_TOKEN = make_csrf_token()
+MAX_BODY_BYTES = 64 * 1024
+
+
+def _csrf_field() -> str:
+    return (f"<input type='hidden' name='csrf_token' "
+            f"value='{CSRF_TOKEN}'>")
 
 
 def render() -> bytes:
@@ -41,6 +54,7 @@ def render() -> bytes:
         f"{esc(t['obj'])} (conf {t['confidence']:.2f}, "
         f"found by {esc(', '.join(t['found_by']) or 'seed')}) "
         f"<form method='post' action='/wrong' style='display:inline'>"
+        f"{_csrf_field()}"
         f"<input type='hidden' name='s' value='{esc(t['subject'])}'>"
         f"<input type='hidden' name='r' value='{esc(t['relation'])}'>"
         f"<input type='hidden' name='o' value='{esc(t['obj'])}'>"
@@ -57,20 +71,23 @@ def render() -> bytes:
     a['label'] for a in state['available_sources']))}</p>
 <h2>Search (human)</h2>
 <form method="post" action="/search">
-<input name="q" size="40" placeholder="用語">
+<input type="hidden" name="csrf_token" value="{CSRF_TOKEN}">
+<input name="q" size="40" maxlength="500" placeholder="用語">
 <button name="action" value="search">search</button>
 <button name="action" value="learn">search + add to graph</button>
 </form>
 <h2>Agent encounter</h2>
 <form method="post" action="/encounter">
-<input name="text" size="60" placeholder="未知の用語を含む文">
+<input type="hidden" name="csrf_token" value="{CSRF_TOKEN}">
+<input name="text" size="60" maxlength="20000" placeholder="未知の用語を含む文">
 <button>agent reads &amp; looks up unknowns</button>
 </form>
 <h2>Teach / confirm (human)</h2>
 <form method="post" action="/teach">
-<input name="s" placeholder="subject">
-<input name="r" placeholder="relation">
-<input name="o" placeholder="object">
+<input type="hidden" name="csrf_token" value="{CSRF_TOKEN}">
+<input name="s" maxlength="500" placeholder="subject">
+<input name="r" maxlength="500" placeholder="relation">
+<input name="o" maxlength="500" placeholder="object">
 <button>teach</button>
 </form>
 <h2>Last results</h2><ul>{results}</ul>
@@ -82,19 +99,57 @@ def render() -> bytes:
 
 
 class Handler(BaseHTTPRequestHandler):
+    def _reject(self, status: int, message: str):
+        body = message.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        if not host_allowed(self.headers.get("Host")):
+            return self._reject(403, "forbidden host")
         body = render()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
     def do_POST(self):
         global LAST_RESULTS
-        length = int(self.headers.get("Content-Length", 0))
-        form = parse_qs(self.rfile.read(length).decode("utf-8"))
+        host = self.headers.get("Host")
+        if not host_allowed(host):
+            return self._reject(403, "forbidden host")
+        if not origin_allowed(self.headers.get("Origin"), host):
+            return self._reject(403, "forbidden origin")
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            return self._reject(400, "bad content-length")
+        if length < 0 or length > MAX_BODY_BYTES:
+            return self._reject(413, "request body too large")
+        form = parse_qs(
+            self.rfile.read(length).decode("utf-8", errors="ignore"))
         get = lambda k: form.get(k, [""])[0].strip()
+        if not csrf_token_valid(CSRF_TOKEN, get("csrf_token")):
+            return self._reject(403, "bad csrf token")
+        try:
+            self._dispatch(get)
+        except ValueError:
+            return self._reject(400, "input too large")
+        self.send_response(303)
+        self.send_header("Location", "/")
+        self.end_headers()
+
+    def _dispatch(self, get):
+        global LAST_RESULTS
         if self.path == "/search" and get("q"):
             if get("action") == "learn":
                 SESSION.human_learn(get("q"))
@@ -110,9 +165,6 @@ class Handler(BaseHTTPRequestHandler):
             SESSION.human_teach(get("s"), get("r"), get("o"))
         elif self.path == "/wrong" and get("s"):
             SESSION.human_mark_wrong(get("s"), get("r"), get("o"))
-        self.send_response(303)
-        self.send_header("Location", "/")
-        self.end_headers()
 
     def log_message(self, *args):
         pass

@@ -22,8 +22,16 @@ _OFFSETS = [0, 1, 3, 5]
 OBJECTS = [f"g{i}" for i in range(8)]
 
 
-def make_dataset(seed: int = 0, n_test: int = 40):
-    """Return (type_triples, train_triples, test_triples)."""
+def make_dataset(seed: int = 0, n_test: int = 40
+                 ) -> tuple[list[Triple], list[Triple],
+                            list[Triple]]:
+    """Return (type_triples, train_triples, test_triples).
+
+    ``n_test`` must be within [0, 160] (40 entities x 4 relations).
+    """
+    if not 0 <= n_test <= len(ENTITIES) * len(RELATIONS):
+        raise ValueError(
+            f"n_test must be in [0, {len(ENTITIES) * len(RELATIONS)}]")
     type_triples = [Triple(s, "type", f"g{i // 5}")
                     for i, s in enumerate(ENTITIES)]
     task = [Triple(s, RELATIONS[j], f"g{(i // 5 + _OFFSETS[j]) % 8}")

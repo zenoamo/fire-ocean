@@ -27,14 +27,88 @@ fire_ocean_browser.py`` is a dependency-free stdlib web UI over it.
 
 from __future__ import annotations
 
+import hmac
+import secrets
 from dataclasses import dataclass, field
+from itertools import islice
 from typing import Iterable
+from urllib.parse import urlparse
 
 from .graph import RelationGraph
-from .sources import (available_sources, bulk_ingest,
-                      default_browser_source)
+from .sources import (MAX_PAGE_CHARS, IngestReport, available_sources,
+                      bulk_ingest, default_browser_source)
 from .web_cycle import (KnowledgeCycle, LearnReport, Page, Source,
                         seed_graph, simulated_web_source)
+
+
+# Work limits (CWE-400): the session is driven from a local web UI,
+# so every externally supplied string/list is bounded before it can
+# turn into unbounded search, learning, history, or rendering work.
+MAX_QUERY_CHARS = 500
+MAX_ENCOUNTER_CHARS = 20_000
+MAX_FIELD_CHARS = 500
+MAX_RESULTS = 50
+MAX_HISTORY = 100
+MAX_BULK_TERMS = 1_000
+MAX_UNKNOWN_TERMS = 20
+MAX_STATE_TRIPLES = 1_000
+MAX_STATE_AUDIT = 200
+
+
+def _bounded(name: str, value: str, limit: int) -> str:
+    value = str(value)
+    if len(value) > limit:
+        raise ValueError(f"{name} exceeds {limit} characters")
+    return value
+
+
+# -- local web UI request checks (CSRF / Origin / Host) -------------------
+#
+# The UI binds 127.0.0.1 only, but any website the user visits can
+# still POST to it (CSRF) or rebind a hostname to it (DNS
+# rebinding).  Defenses, all checked before any state change:
+# a per-process CSRF token embedded in every form, an Origin check
+# when the browser sends one, and a Host allowlist of loopback
+# names.  These helpers are pure functions so they unit-test
+# without a server; examples/fire_ocean_browser.py wires them in.
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def make_csrf_token() -> str:
+    """Fresh per-process CSRF token for the local UI forms."""
+    return secrets.token_urlsafe(32)
+
+
+def csrf_token_valid(expected: str, supplied: str | None) -> bool:
+    return bool(expected and supplied) and hmac.compare_digest(
+        expected, supplied)
+
+
+def host_allowed(host_header: str | None) -> bool:
+    """True iff the Host header names this loopback server."""
+    if not host_header:
+        return False
+    host = host_header.strip().lower()
+    if host.startswith("["):  # [::1]:8765
+        host = host[1:].split("]", 1)[0]
+    else:
+        host = host.rsplit(":", 1)[0] if ":" in host else host
+    return host in _LOOPBACK_HOSTS
+
+
+def origin_allowed(origin: str | None, host_header: str | None) -> bool:
+    """True iff Origin (when sent) is this same loopback origin.
+
+    Browsers send Origin on POST; a missing Origin is left to the
+    CSRF token check, a present-but-foreign Origin is refused.
+    """
+    if not origin:
+        return True
+    parsed = urlparse(origin)
+    return (parsed.scheme == "http"
+            and parsed.netloc.lower() == (host_header or "").lower()
+            and host_allowed(host_header))
 
 
 @dataclass
@@ -68,6 +142,7 @@ class BrowserSession:
     # -- shared search -----------------------------------------------------
     def search(self, query: str, who: str) -> SearchRecord:
         """Search the shared source; both parties see the same results."""
+        query = _bounded("query", query, MAX_QUERY_CHARS)
         results: list[Page] = []
         label = self.source_label
         try:
@@ -81,8 +156,13 @@ class BrowserSession:
                 results = fixture
                 label = ("simulated fixture [FALLBACK: real source "
                          "returned nothing]")
+        # Cap result count and per-page text before storing or
+        # learning from them, whatever the source returned.
+        results = [Page(p.source, p.text[:MAX_PAGE_CHARS])
+                   for p in results[:MAX_RESULTS]]
         record = SearchRecord(who, query, results, label)
         self.history.append(record)
+        del self.history[:-MAX_HISTORY]
         self.cycle._log(
             "browser-search",
             f"{who} searched {query!r} via {label}: "
@@ -90,9 +170,11 @@ class BrowserSession:
         return record
 
     def human_search(self, query: str) -> SearchRecord:
+        """Search as the human; results are shared with the agent."""
         return self.search(query, who="human")
 
     def agent_search(self, query: str) -> SearchRecord:
+        """Search as the agent; results are shared with the human."""
         return self.search(query, who="agent")
 
     # -- feeding results into the graph, with WHO provenance ----------------
@@ -109,19 +191,25 @@ class BrowserSession:
             self.cycle.source = original
 
     def human_learn(self, term: str) -> LearnReport:
+        """Look ``term`` up as the human and learn from the pages."""
         return self.learn(term, who="human")
 
     def agent_learn(self, term: str) -> LearnReport:
+        """Look ``term`` up as the agent and learn from the pages."""
         return self.learn(term, who="agent")
 
-    def bulk_learn(self, terms: Iterable[str], who: str = "agent"):
+    def bulk_learn(self, terms: Iterable[str],
+                   who: str = "agent") -> IngestReport:
         """Ingest many terms through the shared (real) source."""
-        return bulk_ingest(self.cycle, terms, found_by=who)
+        return bulk_ingest(
+            self.cycle, islice(terms, MAX_BULK_TERMS), found_by=who)
 
     # -- agent proactively surfaces unknowns --------------------------------
     def agent_encounter(self, text: str) -> dict:
         """Agent reads a text, surfaces unknown terms, looks them up."""
-        unknowns = self.cycle.detect_unknown_terms(text)
+        text = _bounded("text", text, MAX_ENCOUNTER_CHARS)
+        unknowns = self.cycle.detect_unknown_terms(
+            text)[:MAX_UNKNOWN_TERMS]
         learned = [self.agent_learn(term) for term in unknowns]
         corrections = self.cycle.correct_contradictions()
         return {"unknown_terms": unknowns, "learned": learned,
@@ -129,16 +217,30 @@ class BrowserSession:
 
     # -- human teach / correct ------------------------------------------------
     def human_teach(self, subject: str, relation: str, obj: str):
-        return self.cycle.teach(subject, relation, obj, who="human")
+        """Human teaches a triple (high-confidence provenance)."""
+        return self.cycle.teach(
+            _bounded("subject", subject, MAX_FIELD_CHARS),
+            _bounded("relation", relation, MAX_FIELD_CHARS),
+            _bounded("object", obj, MAX_FIELD_CHARS), who="human")
 
     def human_confirm(self, subject: str, relation: str, obj: str):
-        return self.cycle.confirm(subject, relation, obj, who="human")
+        """Human confirms a triple (same provenance as teaching)."""
+        return self.cycle.confirm(
+            _bounded("subject", subject, MAX_FIELD_CHARS),
+            _bounded("relation", relation, MAX_FIELD_CHARS),
+            _bounded("object", obj, MAX_FIELD_CHARS), who="human")
 
-    def human_mark_wrong(self, subject: str, relation: str, obj: str):
-        return self.cycle.mark_wrong(subject, relation, obj, who="human")
+    def human_mark_wrong(self, subject: str, relation: str,
+                         obj: str) -> bool:
+        """Human marks a triple wrong: removed and blocked."""
+        return self.cycle.mark_wrong(
+            _bounded("subject", subject, MAX_FIELD_CHARS),
+            _bounded("relation", relation, MAX_FIELD_CHARS),
+            _bounded("object", obj, MAX_FIELD_CHARS), who="human")
 
     # -- state for UI / inspection ---------------------------------------------
     def state(self) -> dict:
+        """JSON-serializable session state for the UI."""
         triples = []
         for subject in sorted(self.cycle.graph.entities):
             for t in self.cycle.graph.outgoing(subject):
@@ -167,7 +269,9 @@ class BrowserSession:
                          "n_results": len(r.results),
                          "source_label": r.source_label}
                         for r in self.history],
-            "triples": triples,
+            "triples": triples[:MAX_STATE_TRIPLES],
+            "triples_total": len(triples),
             "audit_log": [{"step": e.step, "detail": e.detail}
-                          for e in self.cycle.audit_log],
+                          for e in
+                          self.cycle.audit_log[-MAX_STATE_AUDIT:]],
         }

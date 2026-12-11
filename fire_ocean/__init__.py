@@ -19,12 +19,14 @@ from .realweb import (RealWebObservation, format_realweb_observation,
 from .sources import (DuckDuckGoSource, GoogleCSESource, LocalCorpusSource,
                       MultiSource, WikidataSource, WikipediaSource,
                       WiktionarySource, available_sources, bulk_ingest,
-                      clean_text, default_browser_source, fetch_url_text)
+                      clean_text, default_browser_source, fetch_url_text,
+                      validate_public_url)
 from .generalization import (GeneralizationResult,
                              format_generalization,
                              run_generalization)
 from .prose_extract import (ProseClaim, extract_prose,
                             extract_prose_claims, score_extraction)
+from .extraction import ProseKnowledgeCycle, extract_combined
 from .web_cycle import (ClaimAxes, ClaimEvidence, KnowledgeCycle,
                         Page, cluster_sources,
                         extract_triples,
@@ -40,11 +42,13 @@ __all__ = [
     "DuckDuckGoSource", "GoogleCSESource", "LocalCorpusSource",
     "MultiSource", "WikidataSource", "WikipediaSource",
     "WiktionarySource", "available_sources", "bulk_ingest",
-    "clean_text", "default_browser_source", "fetch_url_text", "FireOcean", "FireOceanAgent",
+    "clean_text", "default_browser_source", "fetch_url_text",
+    "validate_public_url", "FireOcean", "FireOceanAgent",
     "ClaimAxes", "ClaimEvidence", "Explanation", "HashEmbedder",
     "GeneralizationResult", "format_generalization",
     "run_generalization", "ProseClaim", "extract_prose",
     "extract_prose_claims", "score_extraction",
+    "ProseKnowledgeCycle", "extract_combined",
     "KnowledgeCycle", "Page", "cluster_sources",
     "RLSReadout", "RelationalWorld",
     "evolve", "extract_triples", "seed_graph", "simulated_web_source",
