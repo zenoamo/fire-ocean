@@ -953,8 +953,12 @@ vs. real world separation, freeze rules, no secrets in repo).
   reserved are refused), the socket connects to a validated IP
   (TLS SNI/verification still use the hostname, so DNS rebinding
   cannot move the connection inward), and redirects are followed
-  manually (max 5) with each hop re-validated. All HTTP bodies,
-  cache files, corpus records, and downloads are size-capped.
+  manually (max 5) with each hop re-validated. TLS is floored at
+  TLS 1.2 (`py/insecure-protocol`). All HTTP bodies, cache files,
+  corpus records, and downloads are size-capped, and each fetch
+  has a total time budget across the whole redirect chain
+  (chunked reads re-check the deadline, so slow-drip responses
+  are bounded in time as well as bytes).
   One residual: `wikipedia_source` in the frozen `web_cycle.py`
   still reads its (fixed-host Wikipedia API) response uncapped
   and interpolates `lang` unvalidated; it is not used by the
@@ -963,23 +967,46 @@ vs. real world separation, freeze rules, no secrets in repo).
 - **Browser UI CSRF/Origin**: the loopback UI embeds a
   per-process CSRF token in every POST form, verifies it before
   any state change, refuses foreign `Origin` headers, and
-  allowlists loopback `Host` values (DNS-rebinding defense).
-  Session work is bounded (query/text/field lengths, result and
-  history counts, bulk terms, request body size).
+  allowlists loopback `Host` values (DNS-rebinding defense;
+  strict host[:port] shape, `Origin` must be a bare
+  scheme://host[:port]). Session work is bounded (query/text/
+  field lengths, result and history counts, bulk terms, request
+  body size, and a total wall-clock budget per agent encounter,
+  since each unknown-term lookup is a network search).
 - **Not access control**: `_origin()` in `web_cycle.py` computes a
   coarse source-correlation key (registrable host / directory /
   label) used only to cluster corroborating evidence so copies
   count once. It never gates access to anything; an Origin-check
   alert on it is a false positive. It lives in a frozen file, so
-  it is documented here rather than renamed.
+  it is documented here rather than renamed. One real flaw in
+  that key: it includes the scheme, so `http://example.com` and
+  `https://example.com` counted as independent sources. That is
+  fixed at the ingestion boundaries outside the frozen file
+  (Browser search, `bulk_ingest`, `ProseKnowledgeCycle`):
+  source/citation identities are canonicalized scheme-
+  insensitively to `web://host/...` before adjudication sees
+  them. Calling the frozen `KnowledgeCycle.learn_term` directly
+  with raw http/https pages still splits them; fixing that in
+  place requires explicitly unfreezing (record the change and
+  date in `docs/evaluation-freeze.md`, update the hash manifest,
+  re-run the comparison, and do not compare new numbers against
+  frozen numbers as if conditions were identical).
 - **External data is never authenticated data**: web-fetched
   claims enter with provenance and are adjudicated by executed
   validity checks, source track record, and independence, with
   abstention on ties; declared signals alone carry no weight and
-  human-taught claims outrank web claims. Evidence-evaluation code
-  treating fetched text as *evidence to be checked* -- not as
-  trusted/authenticated input -- is the design, so a
-  data-authenticity alert there is a false positive.
+  human-taught claims outrank web claims. One real flaw was
+  found here: a page the human merely *found* (`human_learn`)
+  recorded contributor `"human"`, which the frozen adjudication
+  treats as human-taught priority. Ingestion boundaries now
+  relabel that `"human-found"`, so web-found claims never carry
+  taught priority; only `teach`/`confirm` do. Calling the frozen
+  `learn_term(found_by="human")` directly still confers it --
+  same unfreeze procedure as above to fix in place. Otherwise,
+  evidence-evaluation code treating fetched text as *evidence
+  to be checked* -- not as trusted/authenticated input -- is
+  the design, so a data-authenticity alert there is a false
+  positive.
 
 ## Honest limits
 

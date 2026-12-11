@@ -32,7 +32,7 @@ def test_provenance_records_who_found_it():
     session.human_learn("ゼロ知識証明")
     session.agent_learn("構造蒸留")
     prov = session.cycle.provenance
-    assert prov[("ゼロ知識証明", "is_a", "暗号技術")].contributors == ["human"]
+    assert prov[("ゼロ知識証明", "is_a", "暗号技術")].contributors == ["human-found"]
     assert prov[("構造蒸留", "is_a", "知識抽出手法")].contributors == ["agent"]
     stats = session.state()["source_stats"]
     assert stats  # source monoculture is visible in provenance stats
@@ -794,6 +794,9 @@ def test_pinned_transport_connects_to_validated_ip_only():
     seen = {}
 
     class _FakeSock:
+        def settimeout(self, value):
+            seen["sock_timeout"] = value
+
         def close(self):
             pass
 
@@ -801,7 +804,8 @@ def test_pinned_transport_connects_to_validated_ip_only():
         status = 200
 
         def read(self, limit):
-            return b"<p>ok</p>"
+            body, self._body = getattr(self, "_body", b"<p>ok</p>"), b""
+            return body
 
         def getheaders(self):
             return []
@@ -824,14 +828,16 @@ def test_pinned_transport_connects_to_validated_ip_only():
     orig_conn = _sources.http.client.HTTPConnection
     orig_ctx = _sources.ssl.create_default_context
     try:
-        _sources.socket.create_connection = (
-            lambda addr, timeout=None: seen.setdefault(
-                "addr", addr) or _FakeSock())
+        def _fake_create(addr, timeout=None):
+            seen["addr"] = addr
+            return _FakeSock()
+        _sources.socket.create_connection = _fake_create
         _sources.http.client.HTTPConnection = _FakeConn
 
         class _Ctx:
             def wrap_socket(self, sock, server_hostname=None):
                 seen["sni"] = server_hostname
+                seen["tls_minimum"] = self.minimum_version
                 return sock
 
         _sources.ssl.create_default_context = lambda: _Ctx()
@@ -846,3 +852,113 @@ def test_pinned_transport_connects_to_validated_ip_only():
     assert seen["sni"] == "example.com"
     assert seen["conn_host"] == "example.com"
     assert seen["path"] == "/x?y=1"
+    import ssl as _ssl
+    assert seen["tls_minimum"] == _ssl.TLSVersion.TLSv1_2
+
+
+# --- Security alert follow-ups: TLS floor, scheme identity, found-by ---
+
+def test_tls_context_minimum_is_tls12():
+    import ssl as _ssl
+    from fire_ocean.sources import _tls_context
+    ctx = _tls_context()
+    assert ctx.minimum_version == _ssl.TLSVersion.TLSv1_2
+    assert ctx.verify_mode == _ssl.CERT_REQUIRED
+    assert ctx.check_hostname is True
+
+
+def test_http_https_same_publisher_clusters_once():
+    from fire_ocean.sources import canonical_source_identity
+    from fire_ocean.web_cycle import cluster_sources
+    http = canonical_source_identity("http://example.com/a")
+    https = canonical_source_identity("https://example.com/b")
+    assert http == "web://example.com/a"
+    assert https == "web://example.com/b"
+    # Different texts (not near-duplicates): only the origin key
+    # can cluster them, and scheme no longer splits it.
+    clusters = cluster_sources([
+        (http, "用語は誤分類の一種である。まったく別の文章がここにある。"),
+        (https, "用語は誤分類の一種である。関係ない話題の長い説明文。"),
+    ])
+    assert len(clusters) == 1
+    # Non-web identities pass through untouched.
+    assert canonical_source_identity("sim://blog/x") == "sim://blog/x"
+    assert canonical_source_identity("human") == "human"
+
+
+def test_human_found_web_claim_has_no_taught_priority():
+    # A page the human merely found must not outrank web evidence
+    # the way a human-taught triple does (alert #4).
+    pages = {
+        "用語": [
+            _SecPage("https://spam.example/x",
+                     "用語は誤分類の一種である。"),
+        ],
+    }
+    session = _BrowserSession(
+        source=lambda term: pages.get(term, []),
+        allow_fixture_fallback=False)
+    session.human_learn("用語")
+    prov = session.cycle.provenance[("用語", "is_a", "誤分類")]
+    assert prov.contributors == ["human-found"]
+    pages["用語"] = [
+        _SecPage("https://a.example/x", "用語は正分類の一種である。山の天気と川の流れについて詳しく述べる文章。"),
+        _SecPage("https://b.example/y", "用語は正分類の一種である。都市の交通と建物の歴史を扱う別の記事。"),
+    ]
+    session.agent_learn("用語")
+    session.cycle.correct_contradictions()
+    assert session.cycle.graph.objects("用語", "is_a") == ["正分類"]
+
+
+def test_host_origin_strict_shapes():
+    assert _host_allowed("localhost.:8765")
+    assert not _host_allowed("[::1]evil")
+    assert not _host_allowed("localhost:abc")
+    assert not _host_allowed("localhost:99999")
+    assert not _host_allowed("127.0.0.1:8765:extra")
+    assert not _origin_allowed(
+        "http://user@127.0.0.1:8765", "127.0.0.1:8765")
+    assert not _origin_allowed(
+        "http://127.0.0.1:8765/path", "127.0.0.1:8765")
+
+
+def test_agent_encounter_total_time_budget():
+    import fire_ocean.browser as _browser
+    session = _BrowserSession(source=_fixture_source,
+                              allow_fixture_fallback=False)
+    original = _browser.MAX_ENCOUNTER_SECONDS
+    _browser.MAX_ENCOUNTER_SECONDS = 0.0
+    try:
+        result = session.agent_encounter(
+            "「ゼロ知識証明」と「構造蒸留」について調べたい")
+    finally:
+        _browser.MAX_ENCOUNTER_SECONDS = original
+    assert result["unknown_terms"]
+    assert result["learned"] == []
+    assert result["truncated"] is True
+
+
+def test_slow_drip_response_is_time_bounded():
+    import time as _time
+    from fire_ocean.sources import _http_get
+
+    class _Drip(_io.BytesIO):
+        status = 200
+        headers = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+        def read(self, limit=-1):
+            _time.sleep(0.05)
+            return b"x" * 1024
+
+    start = _time.monotonic()
+    body = _http_get("https://example.com/x", timeout=0.12,
+                     opener=lambda req, timeout=None: _Drip(),
+                     resolver=_PUBLIC)
+    assert body is None
+    assert _time.monotonic() - start < 1.0

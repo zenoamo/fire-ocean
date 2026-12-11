@@ -83,7 +83,8 @@ WRONG_TRIPLES = frozenset({
     ("構造蒸留", "is_a", "蒸留酒"),
 })
 
-# Attribution scenario: the human learns ゼロ知識証明 and teaches one
+# Attribution scenario: the human learns ゼロ知識証明 (contributor
+# "human-found": web-found, not human-taught priority) and teaches one
 # triple directly; the agent learns the other three terms.  Expected
 # origin of every provenance-tracked triple, by hand from the
 # fixture pages.  Seed-graph triples carry no provenance and are
@@ -105,16 +106,16 @@ EXPECTED_ORIGIN: dict[tuple[str, str, str], dict[str, frozenset]] = {
         "sources": frozenset({
             "sim://encyclopedia/zero-knowledge-proof",
             "sim://paper/zk-overview"}),
-        "contributors": frozenset({"human"})},
+        "contributors": frozenset({"human-found"})},
     ("ゼロ知識証明", "used_for", "認証"): {
         "sources": frozenset({"sim://encyclopedia/zero-knowledge-proof"}),
-        "contributors": frozenset({"human"})},
+        "contributors": frozenset({"human-found"})},
     ("ゼロ知識証明", "related_to", "数学"): {
         "sources": frozenset({"sim://paper/zk-overview"}),
-        "contributors": frozenset({"human"})},
+        "contributors": frozenset({"human-found"})},
     ("ゼロ知識証明", "is_a", "機械学習"): {
         "sources": frozenset({"sim://spam/zk-ml"}),
-        "contributors": frozenset({"human"})},
+        "contributors": frozenset({"human-found"})},
     ("構造蒸留", "is_a", "知識抽出手法"): {
         "sources": frozenset({
             "sim://encyclopedia/structural-distillation",

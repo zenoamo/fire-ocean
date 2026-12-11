@@ -75,9 +75,81 @@ def _validate_positive(name: str, value: float,
     return value
 
 
-def _read_capped(resp, limit: int = MAX_RESPONSE_BYTES) -> bytes:
-    """Read at most ``limit`` bytes from a response object."""
-    return resp.read(limit)
+def _read_capped(resp, limit: int = MAX_RESPONSE_BYTES,
+                 deadline: float | None = None) -> bytes:
+    """Read at most ``limit`` bytes, in chunks, before ``deadline``.
+
+    Chunked so a slow-drip response (each recv just under the
+    socket timeout) cannot hold the caller past the total budget:
+    the deadline is re-checked between chunks.  A single blocking
+    ``read`` on a custom opener can still overrun it; the pinned
+    production transport also sets the socket timeout to the
+    remaining budget.
+    """
+    chunks: list[bytes] = []
+    remaining = limit
+    while remaining > 0:
+        if deadline is not None and time.monotonic() >= deadline:
+            raise TimeoutError("response read exceeded total budget")
+        chunk = resp.read(min(65536, remaining))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+def canonical_source_identity(source: str) -> str:
+    """Scheme-insensitive identity for a web source string.
+
+    ``http://example.com/x`` and ``https://example.com/x`` are the
+    same publisher, so for source-correlation purposes both map to
+    ``web://example.com/x`` (credentials and fragment dropped).
+    This is an identity key, not a fetch locator and not a claim
+    that the page was fetched over TLS.  Non-web source strings
+    (``sim://...``, local paths, bare labels) pass through.
+    Applied at ingestion boundaries outside the frozen cycle,
+    whose ``_origin`` key includes the scheme.
+    """
+    try:
+        parsed = urllib.parse.urlparse(source)
+        port = parsed.port
+    except ValueError:
+        return source
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return source
+    host = parsed.hostname.lower()
+    if ":" in host:  # IPv6 literal
+        host = f"[{host}]"
+    netloc = host if port is None else f"{host}:{port}"
+    identity = f"web://{netloc}{parsed.path or '/'}"
+    if parsed.query:
+        identity += "?" + parsed.query
+    return identity
+
+
+def canonical_page(page: Page) -> Page:
+    """Page with scheme-insensitive source/citation identities."""
+    from dataclasses import replace
+    return replace(
+        page,
+        source=canonical_source_identity(page.source),
+        cites=tuple(canonical_source_identity(c) for c in page.cites),
+        depends_on=tuple(canonical_source_identity(d)
+                         for d in page.depends_on),
+        primary_source=(canonical_source_identity(page.primary_source)
+                        if page.primary_source else ""))
+
+
+def safe_found_by(found_by: str) -> str:
+    """Contributor label for web-found (not human-taught) claims.
+
+    The frozen adjudication treats contributor ``"human"`` as
+    human-taught and outranking web claims.  A human merely
+    *finding* a page must not confer that priority on whatever
+    the page says, so ingestion boundaries relabel it.
+    """
+    return "human-found" if found_by == "human" else found_by
 
 
 # ---------------------------------------------------------------------------
@@ -175,22 +247,52 @@ def validate_public_url(
     return parsed, port, ips
 
 
+def _tls_context() -> ssl.SSLContext:
+    """Default TLS context with TLS 1.2 as the floor.
+
+    ``create_default_context`` alone still permits TLSv1/1.1 on
+    some builds (CodeQL ``py/insecure-protocol``); pin the minimum
+    explicitly.  Certificate verification and hostname checking
+    stay at the secure defaults.
+    """
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
+
+
 def _pinned_get(parsed, port: int, ips: list[str],
-                timeout: float) -> tuple[int, dict, bytes]:
+                timeout: float,
+                deadline: float | None = None) -> tuple[int, dict, bytes]:
     """GET ``parsed`` connecting only to a pre-validated IP."""
     host = parsed.hostname.rstrip(".")
     path = parsed.path or "/"
     if parsed.query:
         path += "?" + parsed.query
+    if deadline is None:
+        deadline = time.monotonic() + timeout
     last_error: Exception | None = None
     for ip in ips:
         conn = None
+        sock = None
         try:
-            sock = socket.create_connection((ip, port), timeout=timeout)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("fetch exceeded total budget")
+            sock = socket.create_connection(
+                (ip, port), timeout=min(timeout, remaining))
             if parsed.scheme == "https":
-                sock = ssl.create_default_context().wrap_socket(
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("fetch exceeded total budget")
+                sock.settimeout(min(timeout, remaining))
+                sock = _tls_context().wrap_socket(
                     sock, server_hostname=host)
-            conn = http.client.HTTPConnection(host, port, timeout=timeout)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("fetch exceeded total budget")
+            sock.settimeout(min(timeout, remaining))
+            conn = http.client.HTTPConnection(
+                host, port, timeout=min(timeout, remaining))
             conn.sock = sock
             conn.request("GET", path, headers={
                 "User-Agent": USER_AGENT,
@@ -198,7 +300,7 @@ def _pinned_get(parsed, port: int, ips: list[str],
                 "Connection": "close",
             })
             resp = conn.getresponse()
-            body = resp.read(MAX_RESPONSE_BYTES)
+            body = _read_capped(resp, deadline=deadline)
             headers = {k.lower(): v for k, v in resp.getheaders()}
             return resp.status, headers, body
         except Exception as exc:  # try the next validated address
@@ -206,6 +308,8 @@ def _pinned_get(parsed, port: int, ips: list[str],
         finally:
             if conn is not None:
                 conn.close()
+            elif sock is not None:
+                sock.close()
     raise last_error or OSError("no validated address reachable")
 
 
@@ -215,9 +319,15 @@ def _http_get(url: str, timeout: float = 15.0,
     """GET an untrusted URL under the SSRF policy above.
 
     Returns the (size-capped) body on HTTP 200, else ``None``.
-    Redirects are re-validated hop by hop.
+    Redirects are re-validated hop by hop.  ``timeout`` is the
+    total budget for the whole redirect chain, not per hop, so a
+    slow-drip or redirect-looping endpoint is bounded in time as
+    well as bytes.
     """
+    deadline = time.monotonic() + timeout
     for _hop in range(MAX_REDIRECTS + 1):
+        if time.monotonic() >= deadline:
+            return None
         validated = validate_public_url(
             url, resolver=False if opener is not None
             and resolver is None else resolver)
@@ -228,18 +338,21 @@ def _http_get(url: str, timeout: float = 15.0,
             if opener is not None:
                 request = urllib.request.Request(
                     url, headers={"User-Agent": USER_AGENT})
-                with opener(request, timeout=timeout) as resp:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None
+                with opener(request, timeout=remaining) as resp:
                     status = getattr(resp, "status", None)
                     if status is None and hasattr(resp, "getcode"):
                         status = resp.getcode()
                     headers = getattr(resp, "headers", None)
                     location = (headers.get("Location")
                                 if headers is not None else None)
-                    body = _read_capped(resp)
+                    body = _read_capped(resp, deadline=deadline)
                 status = 200 if status is None else status
             else:
                 status, headers, body = _pinned_get(
-                    parsed, port, ips, timeout)
+                    parsed, port, ips, timeout, deadline=deadline)
                 location = headers.get("location")
         except Exception:
             return None
@@ -355,7 +468,7 @@ class WikipediaSource(_ApiSource):
                          opener=opener)
         if int(max_results) < 1:
             raise ValueError("max_results must be >= 1")
-        self.max_results = int(max_results)
+        self.max_results = min(int(max_results), 50)
 
     # -- source interface --------------------------------------------------
     def __call__(self, term: str) -> list[Page]:
@@ -502,19 +615,34 @@ def bulk_ingest(cycle: KnowledgeCycle, terms: Iterable[str],
     """
     report = IngestReport()
     start = time.monotonic()
-    for term in terms:
-        learned = cycle.learn_term(term, found_by=found_by)
-        report.terms_processed += 1
-        report.pages_fetched += learned.pages_fetched
-        report.triples_added += len(learned.triples_added)
-        if learned.triples_added:
-            report.terms_learned += 1
-        if correct_each:
+    # Ingestion boundary (outside the frozen cycle): canonicalize
+    # source identities scheme-insensitively so http/https copies
+    # of one publisher cluster as one source, and never let a
+    # web-found claim carry the human-taught contributor label.
+    original_source = cycle.source
+
+    def canonical_source(term: str):
+        return [canonical_page(p) if isinstance(p, Page) else p
+                for p in original_source(term)]
+
+    cycle.source = canonical_source
+    try:
+        for term in terms:
+            learned = cycle.learn_term(
+                term, found_by=safe_found_by(found_by))
+            report.terms_processed += 1
+            report.pages_fetched += learned.pages_fetched
+            report.triples_added += len(learned.triples_added)
+            if learned.triples_added:
+                report.terms_learned += 1
+            if correct_each:
+                report.contradictions_corrected += len(
+                    cycle.correct_contradictions())
+        if not correct_each:
             report.contradictions_corrected += len(
                 cycle.correct_contradictions())
-    if not correct_each:
-        report.contradictions_corrected += len(
-            cycle.correct_contradictions())
+    finally:
+        cycle.source = original_source
     report.elapsed_seconds = time.monotonic() - start
     return report
 
@@ -662,11 +790,20 @@ class MultiSource:
     def label(self) -> str:
         return " + ".join(name for name, _ in self.sources) + " [real]"
 
+    MAX_PAGES = 50
+
     def __call__(self, term: str) -> list[Page]:
         pages: list[Page] = []
         for _name, source in self.sources:
+            if len(pages) >= self.MAX_PAGES:
+                break
             try:
-                pages.extend(source(term))
+                # Bound each sub-source too: one source returning
+                # an unbounded list must not exhaust memory here.
+                for page in source(term):
+                    pages.append(page)
+                    if len(pages) >= self.MAX_PAGES:
+                        break
             except Exception:
                 continue  # one source down must not kill the search
         return pages
@@ -737,7 +874,7 @@ class GoogleCSESource:
         self.cx = cx or os.environ.get("GOOGLE_CSE_CX")
         if int(max_results) < 1:
             raise ValueError("max_results must be >= 1")
-        self.max_results = int(max_results)
+        self.max_results = min(int(max_results), 50)
         self.fetch_pages = fetch_pages
         self.timeout = _validate_positive("timeout", timeout)
         self._opener = opener
@@ -801,7 +938,7 @@ class DuckDuckGoSource:
             "min_interval", min_interval, allow_zero=True)
         if int(max_results) < 1:
             raise ValueError("max_results must be >= 1")
-        self.max_results = int(max_results)
+        self.max_results = min(int(max_results), 50)
         self.fetch_pages = fetch_pages
         self.timeout = _validate_positive("timeout", timeout)
         self._opener = opener

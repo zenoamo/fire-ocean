@@ -42,7 +42,8 @@ from __future__ import annotations
 from . import web_cycle
 from .graph import Triple
 from .prose_extract import extract_prose
-from .web_cycle import KnowledgeCycle, LearnReport
+from .sources import canonical_page, safe_found_by
+from .web_cycle import KnowledgeCycle, LearnReport, Page
 
 # Captured at import time: ProseKnowledgeCycle temporarily swaps
 # web_cycle.extract_triples, and extract_combined must keep calling
@@ -89,7 +90,19 @@ class ProseKnowledgeCycle(KnowledgeCycle):
             return extract_combined(text, topic=term, prose=True)
 
         web_cycle.extract_triples = combined  # type: ignore[misc]
+        # Same ingestion-boundary rules as Browser/bulk: scheme-
+        # insensitive source identity, and web-found claims never
+        # carry the human-taught contributor label.
+        original_source = self.source
+
+        def canonical_source(t: str):
+            return [canonical_page(pg) if isinstance(pg, Page) else pg
+                    for pg in original_source(t)]
+
+        self.source = canonical_source
         try:
-            return super().learn_term(term, found_by=found_by)
+            return super().learn_term(
+                term, found_by=safe_found_by(found_by))
         finally:
             web_cycle.extract_triples = original  # type: ignore[misc]
+            self.source = original_source

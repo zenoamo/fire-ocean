@@ -28,7 +28,9 @@ fire_ocean_browser.py`` is a dependency-free stdlib web UI over it.
 from __future__ import annotations
 
 import hmac
+import re
 import secrets
+import time
 from dataclasses import dataclass, field
 from itertools import islice
 from typing import Iterable
@@ -36,7 +38,8 @@ from urllib.parse import urlparse
 
 from .graph import RelationGraph
 from .sources import (MAX_PAGE_CHARS, IngestReport, available_sources,
-                      bulk_ingest, default_browser_source)
+                      bulk_ingest, canonical_page,
+                      default_browser_source, safe_found_by)
 from .web_cycle import (KnowledgeCycle, LearnReport, Page, Source,
                         seed_graph, simulated_web_source)
 
@@ -53,6 +56,10 @@ MAX_BULK_TERMS = 1_000
 MAX_UNKNOWN_TERMS = 20
 MAX_STATE_TRIPLES = 1_000
 MAX_STATE_AUDIT = 200
+# Total wall-clock budget for one agent_encounter: unknown-term
+# lookups are network searches, so count alone does not bound how
+# long the single-threaded local UI is occupied.
+MAX_ENCOUNTER_SECONDS = 60.0
 
 
 def _bounded(name: str, value: str, limit: int) -> str:
@@ -85,16 +92,24 @@ def csrf_token_valid(expected: str, supplied: str | None) -> bool:
         expected, supplied)
 
 
+_HOST_RE = re.compile(
+    r"^(127\.0\.0\.1|localhost\.?|\[::1\])(?::([0-9]{1,5}))?$")
+
+
 def host_allowed(host_header: str | None) -> bool:
-    """True iff the Host header names this loopback server."""
+    """True iff the Host header names this loopback server.
+
+    Strict shape: exactly a loopback name, optionally with a
+    numeric port.  Suffix/prefix tricks (``127.0.0.1.evil.com``,
+    ``[::1]evil``, ``localhost:abc``) do not pass.
+    """
     if not host_header:
         return False
-    host = host_header.strip().lower()
-    if host.startswith("["):  # [::1]:8765
-        host = host[1:].split("]", 1)[0]
-    else:
-        host = host.rsplit(":", 1)[0] if ":" in host else host
-    return host in _LOOPBACK_HOSTS
+    match = _HOST_RE.match(host_header.strip().lower())
+    if not match:
+        return False
+    port = match.group(2)
+    return port is None or 1 <= int(port) <= 65535
 
 
 def origin_allowed(origin: str | None, host_header: str | None) -> bool:
@@ -106,8 +121,13 @@ def origin_allowed(origin: str | None, host_header: str | None) -> bool:
     if not origin:
         return True
     parsed = urlparse(origin)
+    # A real Origin header is scheme://host[:port] and nothing
+    # else: no userinfo, path, query, or fragment.
     return (parsed.scheme == "http"
-            and parsed.netloc.lower() == (host_header or "").lower()
+            and not parsed.username and not parsed.password
+            and parsed.path in ("", "/")
+            and not parsed.query and not parsed.fragment
+            and parsed.netloc.lower() == (host_header or "").strip().lower()
             and host_allowed(host_header))
 
 
@@ -147,7 +167,8 @@ class BrowserSession:
         label = self.source_label
         try:
             results = [p if isinstance(p, Page) else Page("source", p)
-                       for p in self.cycle.source(query)]
+                       for p in islice(self.cycle.source(query),
+                                       MAX_RESULTS)]
         except Exception:
             results = []
         if not results and self.allow_fixture_fallback:
@@ -158,7 +179,12 @@ class BrowserSession:
                          "returned nothing]")
         # Cap result count and per-page text before storing or
         # learning from them, whatever the source returned.
-        results = [Page(p.source, p.text[:MAX_PAGE_CHARS])
+        # Canonicalize source identity scheme-insensitively at
+        # this ingestion boundary: http/https copies of one
+        # publisher must cluster as one source downstream.
+        from dataclasses import replace as _replace
+        results = [_replace(canonical_page(p),
+                            text=p.text[:MAX_PAGE_CHARS])
                    for p in results[:MAX_RESULTS]]
         record = SearchRecord(who, query, results, label)
         self.history.append(record)
@@ -186,7 +212,7 @@ class BrowserSession:
         original = self.cycle.source
         self.cycle.source = lambda _term: record.results
         try:
-            return self.cycle.learn_term(term, found_by=who)
+            return self.cycle.learn_term(term, found_by=safe_found_by(who))
         finally:
             self.cycle.source = original
 
@@ -210,10 +236,16 @@ class BrowserSession:
         text = _bounded("text", text, MAX_ENCOUNTER_CHARS)
         unknowns = self.cycle.detect_unknown_terms(
             text)[:MAX_UNKNOWN_TERMS]
-        learned = [self.agent_learn(term) for term in unknowns]
+        deadline = time.monotonic() + MAX_ENCOUNTER_SECONDS
+        learned = []
+        for term in unknowns:
+            if time.monotonic() >= deadline:
+                break  # bounded total lookup time, partial result
+            learned.append(self.agent_learn(term))
         corrections = self.cycle.correct_contradictions()
         return {"unknown_terms": unknowns, "learned": learned,
-                "corrections": corrections}
+                "corrections": corrections,
+                "truncated": len(learned) < len(unknowns)}
 
     # -- human teach / correct ------------------------------------------------
     def human_teach(self, subject: str, relation: str, obj: str):

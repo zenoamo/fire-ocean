@@ -99,6 +99,8 @@ def render() -> bytes:
 
 
 class Handler(BaseHTTPRequestHandler):
+    # Bound slow-loris style stalls on the single-threaded server.
+    timeout = 30
     def _reject(self, status: int, message: str):
         body = message.encode("utf-8")
         self.send_response(status)
