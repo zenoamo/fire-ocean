@@ -35,7 +35,9 @@ import ipaddress
 import json
 import re
 import os
+import secrets
 import socket
+import stat
 import ssl
 import time
 import urllib.parse
@@ -44,6 +46,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
+from .sanitize import sanitize_field, sanitize_untrusted_text
 from .web_cycle import KnowledgeCycle, Page
 
 USER_AGENT = ("FireOcean/0.1 (personal research prototype; "
@@ -103,6 +106,150 @@ def _read_capped(resp, limit: int = MAX_RESPONSE_BYTES,
     return b"".join(chunks)
 
 
+MAX_JSON_DEPTH = 64
+
+
+def _json_depth_exceeded(text: str) -> bool:
+    """String-aware bracket-depth scan (JSON bomb guard).
+
+    ``json.loads`` on deeply nested input raises RecursionError
+    (not ValueError) around depth ~10000, which escaped several
+    ``except (OSError, ValueError)`` handlers; a 4 MB body can
+    nest ~2M deep.  Reject beyond a generous depth first.
+    """
+    depth = 0
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch in "[{":
+            depth += 1
+            if depth > MAX_JSON_DEPTH:
+                return True
+        elif ch in "]}":
+            depth -= 1
+    return False
+
+
+def safe_json_loads(data: bytes | str):
+    """json.loads with depth/size sanity for untrusted payloads.
+
+    Raises ValueError on anything hostile or malformed; callers
+    already degrade to "not learned" on ValueError.
+    """
+    text = data.decode("utf-8") if isinstance(data, bytes) else data
+    if len(text) > MAX_RESPONSE_BYTES or _json_depth_exceeded(text):
+        raise ValueError("JSON payload too large or nested too deep")
+
+    def _bounded_int(digits: str) -> int:
+        if len(digits) > 100:
+            raise ValueError("JSON integer literal too large")
+        return int(digits)
+
+    def _reject_constant(name: str):
+        raise ValueError(f"non-standard JSON constant: {name}")
+
+    return json.loads(text, parse_int=_bounded_int,
+                      parse_constant=_reject_constant)
+
+
+def _read_cache_file(cache_file: Path) -> bytes | None:
+    """Read a cache file, refusing symlinks/non-regular files.
+
+    Cache filenames are predictable (sha256 of the URL), so on a
+    shared cache directory another local process could plant a
+    symlink to a private file and have its contents parsed into
+    the graph/UI.  Refuse anything that is not a plain file.
+    """
+    try:
+        info = cache_file.lstat()
+    except OSError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or cache_file.is_symlink():
+        return None
+    if info.st_size > MAX_RESPONSE_BYTES:
+        return None
+    try:
+        with open(cache_file, "rb") as fh:
+            data = fh.read(MAX_RESPONSE_BYTES + 1)
+    except OSError:
+        return None
+    return data if len(data) <= MAX_RESPONSE_BYTES else None
+
+
+def _write_cache_file(cache_dir: Path, cache_file: Path,
+                      data: bytes) -> None:
+    """Atomically write a cache file without following symlinks.
+
+    Writes to an unpredictable O_EXCL temp file (mode 0600) in a
+    0700 directory, then os.replace()s over the target: replace
+    swaps the directory entry itself, so a planted symlink at
+    the target path is replaced, never written through (which
+    would truncate whatever file it pointed at).
+    """
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            os.chmod(cache_dir, 0o700)
+        except OSError:
+            pass  # Windows ACLs: chmod is best-effort there
+        tmp = cache_dir / f".tmp-{secrets.token_hex(8)}"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                     0o600)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            os.replace(tmp, cache_file)
+        except BaseException:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise
+    except OSError:
+        pass  # cache is an optimization; never crash on it
+
+
+_SENSITIVE_QUERY_PARAMS = frozenset({
+    "key", "api_key", "apikey", "access_token", "token", "auth",
+    "authorization", "password", "passwd", "secret", "session",
+    "sessionid", "sid", "signature", "sig", "credential",
+    "credentials", "private_key", "client_secret",
+})
+
+
+def _idna_host(host: str) -> str | None:
+    """ASCII (punycode) form of a hostname, or None if invalid.
+
+    Homograph hosts (Cyrillic lookalikes etc.) must display as
+    xn--... in provenance, not as a visual copy of a real site,
+    and identity comparison must use one canonical form.
+    """
+    host = host.rstrip(".").lower()
+    if not host or len(host) > 253:
+        return None
+    try:
+        ipaddress.ip_address(host)
+        return host  # IP literal (v4 or v6) is already canonical
+    except ValueError:
+        pass
+    labels = host.split(".")
+    if any(not label or len(label) > 63 for label in labels):
+        return None
+    try:
+        return host.encode("idna").decode("ascii")
+    except (UnicodeError, ValueError):
+        return None
+
+
 def canonical_source_identity(source: str) -> str:
     """Scheme-insensitive identity for a web source string.
 
@@ -119,16 +266,40 @@ def canonical_source_identity(source: str) -> str:
         parsed = urllib.parse.urlparse(source)
         port = parsed.port
     except ValueError:
-        return source
+        return sanitize_field(source)[:500]
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        return source
-    host = parsed.hostname.lower()
+        return sanitize_field(source)[:500]
+    host = _idna_host(parsed.hostname)
+    if host is None:
+        return sanitize_field(source)[:500]
     if ":" in host:  # IPv6 literal
         host = f"[{host}]"
     netloc = host if port is None else f"{host}:{port}"
     identity = f"web://{netloc}{parsed.path or '/'}"
-    if parsed.query:
-        identity += "?" + parsed.query
+    # Provenance is shown in the UI and audit log: never carry
+    # credentials or secret-looking query parameters into it.
+    kept = [(k, v) for k, v in urllib.parse.parse_qsl(
+                parsed.query, keep_blank_values=True)
+            if k.lower() not in _SENSITIVE_QUERY_PARAMS]
+    if kept:
+        identity += "?" + urllib.parse.urlencode(kept)
+    return sanitize_field(identity)[:2000]
+
+
+def safe_source_url(source: str) -> str:
+    """Display/provenance form of a fetched page's URL.
+
+    Keeps the scheme (https vs http is real information) but
+    drops userinfo, fragment, and secret-looking query
+    parameters, and punycodes the host, so provenance shown in
+    the UI/audit log can neither leak credentials nor visually
+    spoof another site.  (Clustering identity is the separate
+    scheme-insensitive ``canonical_source_identity``.)
+    """
+    identity = canonical_source_identity(source)
+    if identity.startswith("web://"):
+        scheme = urllib.parse.urlparse(source).scheme
+        return scheme + identity[len("web"):]
     return identity
 
 
@@ -152,6 +323,12 @@ def canonical_page(page: Page) -> Page:
     from dataclasses import replace
     return replace(
         page,
+        # Bound and de-weaponize the body before the frozen
+        # extractor's regexes or the UI ever see it: page text
+        # is attacker-controlled (control/bidi/zero-width
+        # characters, unbounded length).
+        text=sanitize_untrusted_text(
+            str(page.text))[:MAX_PAGE_CHARS],
         source=canonical_source_identity(page.source),
         valid_from=None, valid_to=None, context="",
         cites=tuple(canonical_source_identity(c) for c in page.cites),
@@ -253,6 +430,15 @@ def validate_public_url(
     checks only, no DNS), or ``None`` if the URL must not be
     fetched.
     """
+    # Parser-differential guards: whitespace/control/backslash
+    # in a URL are interpreted differently by different parsers
+    # (browsers strip tabs/newlines and treat \\ as /), which
+    # is exactly how SSRF allowlists get bypassed.  Refuse them
+    # and absurd lengths outright instead of normalizing.
+    if not isinstance(url, str) or len(url) > 8192 or any(
+            ord(c) <= 0x20 or ord(c) == 0x7F or c == "\\"
+            for c in url):
+        return None
     try:
         parsed = urllib.parse.urlparse(url)
         port = parsed.port  # raises on a malformed port
@@ -263,7 +449,19 @@ def validate_public_url(
     host = parsed.hostname
     if not host or parsed.username or parsed.password:
         return None
-    host = host.rstrip(".").lower()
+    host = _idna_host(host)
+    if host is None:
+        return None
+    # Non-canonical numeric host forms (2130706433, 0177.0.0.1,
+    # 127.1, 0x7f000001) are parsed as IPs by inet_aton-style
+    # resolvers but not by ipaddress; only canonical IP literals
+    # (checked below) or real hostnames may pass.
+    if re.fullmatch(r"[0-9.]+", host) or re.fullmatch(
+            r"0[xX][0-9a-fA-F.]+", host):
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            return None
     if host == "localhost" or host.endswith(_BLOCKED_HOST_SUFFIXES):
         return None
     if port is None:
@@ -302,12 +500,19 @@ def _tls_context() -> ssl.SSLContext:
 
 def _pinned_get(parsed, port: int, ips: list[str],
                 timeout: float,
-                deadline: float | None = None) -> tuple[int, dict, bytes]:
+                deadline: float | None = None,
+                extra_headers: dict | None = None
+                ) -> tuple[int, dict, bytes]:
     """GET ``parsed`` connecting only to a pre-validated IP."""
-    host = parsed.hostname.rstrip(".")
-    path = parsed.path or "/"
+    host = _idna_host(parsed.hostname) or parsed.hostname
+    # Percent-encode anything non-ASCII/control in the request
+    # target so it can never smuggle extra request lines/headers.
+    path = urllib.parse.quote(
+        parsed.path or "/",
+        safe="/%:@!$&'()*+,;=~._-")
     if parsed.query:
-        path += "?" + parsed.query
+        path += "?" + urllib.parse.quote(
+            parsed.query, safe="=&%:@!$'()*+,;/?~._-")
     if deadline is None:
         deadline = time.monotonic() + timeout
     last_error: Exception | None = None
@@ -334,11 +539,14 @@ def _pinned_get(parsed, port: int, ips: list[str],
             conn = http.client.HTTPConnection(
                 host, port, timeout=min(timeout, remaining))
             conn.sock = sock
-            conn.request("GET", path, headers={
+            headers = {
                 "User-Agent": USER_AGENT,
                 "Accept-Encoding": "identity",
                 "Connection": "close",
-            })
+            }
+            if extra_headers:
+                headers.update(extra_headers)
+            conn.request("GET", path, headers=headers)
             resp = conn.getresponse()
             body = _read_capped(resp, deadline=deadline)
             headers = {k.lower(): v for k, v in resp.getheaders()}
@@ -355,7 +563,8 @@ def _pinned_get(parsed, port: int, ips: list[str],
 
 def _http_get(url: str, timeout: float = 15.0,
               opener: Callable | None = None,
-              resolver: Callable | None = None) -> bytes | None:
+              resolver: Callable | None = None,
+              headers: dict | None = None) -> bytes | None:
     """GET an untrusted URL under the SSRF policy above.
 
     Returns the (size-capped) body on HTTP 200, else ``None``.
@@ -377,7 +586,8 @@ def _http_get(url: str, timeout: float = 15.0,
         try:
             if opener is not None:
                 request = urllib.request.Request(
-                    url, headers={"User-Agent": USER_AGENT})
+                    url, headers={"User-Agent": USER_AGENT,
+                                  **(headers or {})})
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     return None
@@ -391,13 +601,23 @@ def _http_get(url: str, timeout: float = 15.0,
                     body = _read_capped(resp, deadline=deadline)
                 status = 200 if status is None else status
             else:
-                status, headers, body = _pinned_get(
-                    parsed, port, ips, timeout, deadline=deadline)
-                location = headers.get("location")
+                status, resp_headers, body = _pinned_get(
+                    parsed, port, ips, timeout, deadline=deadline,
+                    extra_headers=headers)
+                location = resp_headers.get("location")
         except Exception:
             return None
         if status in _REDIRECT_STATUSES and location:
-            url = urllib.parse.urljoin(url, location)
+            new_url = urllib.parse.urljoin(url, location)
+            # Never forward credential headers to a different
+            # host (or downgrade https -> http) via redirect.
+            old = urllib.parse.urlparse(url)
+            new = urllib.parse.urlparse(new_url)
+            if headers and (new.hostname != old.hostname
+                            or (old.scheme == "https"
+                                and new.scheme != "https")):
+                headers = None
+            url = new_url
             continue
         return body if status == 200 else None
     return None  # redirect limit exceeded
@@ -429,10 +649,12 @@ def clean_text(text: str) -> str:
     markup still leaks through; graph triples must contain clean
     terms, never [[links]] or {{templates}}.
     """
-    text = text[:MAX_CLEAN_CHARS]
+    text = sanitize_untrusted_text(str(text))[:MAX_CLEAN_CHARS]
     for pattern, repl in _WIKITEXT_PATTERNS:
         text = pattern.sub(repl, text)
-    return html_lib.unescape(text)
+    # Unescape can reintroduce entities for control/bidi chars
+    # (&#x202e;), so sanitize again on the way out.
+    return sanitize_untrusted_text(html_lib.unescape(text))
 
 
 def default_cache_dir() -> Path:
@@ -472,14 +694,13 @@ class _ApiSource:
                + urllib.parse.urlencode(params))
         cache_file = self.cache_dir / (
             hashlib.sha256(url.encode()).hexdigest() + ".json")
-        if cache_file.exists():
+        cached = _read_cache_file(cache_file)
+        if cached is not None:
             self.cache_hits += 1
             try:
-                with open(cache_file, "rb") as fh:
-                    cached = fh.read(MAX_RESPONSE_BYTES + 1)
-                if len(cached) <= MAX_RESPONSE_BYTES:
-                    return json.loads(cached.decode("utf-8"))
-            except (OSError, ValueError):
+                payload = safe_json_loads(cached)
+                return payload if isinstance(payload, dict) else None
+            except ValueError:
                 pass  # corrupt/oversized cache: refetch
         wait = self.min_interval - (time.monotonic() - self._last_request)
         if wait > 0:
@@ -491,15 +712,14 @@ class _ApiSource:
                              opener=self._opener)
             if body is None:
                 return None
-            payload = json.loads(body.decode("utf-8"))
+            payload = safe_json_loads(body)
+            if not isinstance(payload, dict):
+                return None
         except Exception:
             return None  # offline / API error: graceful, no crash
-        try:
-            self.cache_dir.mkdir(parents=True, exist_ok=True)
-            cache_file.write_text(json.dumps(payload, ensure_ascii=False),
-                                  encoding="utf-8")
-        except OSError:
-            pass
+        _write_cache_file(
+            self.cache_dir, cache_file,
+            json.dumps(payload, ensure_ascii=False).encode("utf-8"))
         return payload
 
 
@@ -527,9 +747,11 @@ class WikipediaSource(_ApiSource):
         })
         if not search:
             return []
-        titles = [hit["title"] for hit in
+        titles = [sanitize_field(hit["title"])[:500] for hit in
                   search.get("query", {}).get("search", [])
-                  if isinstance(hit, dict) and hit.get("title")]
+                  if isinstance(hit, dict)
+                  and isinstance(hit.get("title"), str)
+                  and hit["title"].strip()][:self.max_results]
         if not titles:
             return []
         extracts = self._api({
@@ -540,10 +762,18 @@ class WikipediaSource(_ApiSource):
         if not extracts:
             return []
         pages = []
-        for page in extracts.get("query", {}).get("pages", {}).values():
-            text = (page.get("extract") or "").strip()
+        raw_pages = extracts.get("query", {}).get("pages", {})
+        if not isinstance(raw_pages, dict):
+            return []
+        for page in list(raw_pages.values())[:self.max_results]:
+            if not isinstance(page, dict):
+                continue
+            extract = page.get("extract")
+            text = extract.strip() if isinstance(extract, str) else ""
             if text:
                 title = page.get("title", term)
+                if not isinstance(title, str):
+                    title = term
                 pages.append(Page(
                     f"https://{self.lang}.wikipedia.org/wiki/"
                     f"{urllib.parse.quote(title)}",
@@ -560,9 +790,14 @@ class WikipediaSource(_ApiSource):
         })
         if not payload:
             return []
-        return [m["title"] for m in
-                payload.get("query", {}).get("categorymembers", [])
-                if isinstance(m, dict) and m.get("title")]
+        members = payload.get("query", {}).get(
+            "categorymembers", [])
+        if not isinstance(members, list):
+            return []
+        return [sanitize_field(m["title"])[:500] for m in members
+                if isinstance(m, dict)
+                and isinstance(m.get("title"), str)
+                and m["title"].strip()][:500]
 
 
 class LocalCorpusSource:
@@ -572,13 +807,33 @@ class LocalCorpusSource:
     demand, so corpora far larger than RAM can be ingested term by term.
     """
 
+    MAX_FILES = 100_000
+    MAX_TITLE_CHARS = 500
+
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
         self._files: dict[str, Path] = {}
         self._offsets: dict[str, int] = {}
         if self.path.is_dir():
+            root = self.path.resolve()
+            scanned = 0
             for file in sorted(self.path.rglob("*.txt")):
-                self._files.setdefault(file.stem, file)
+                scanned += 1
+                if scanned > self.MAX_FILES:
+                    break
+                # A corpus directory is untrusted content too: a
+                # symlinked .txt must not pull files from outside
+                # the corpus root into the graph/UI.
+                try:
+                    resolved = file.resolve()
+                    if not resolved.is_relative_to(root) \
+                            or not resolved.is_file():
+                        continue
+                except OSError:
+                    continue
+                title = sanitize_field(file.stem)
+                if title and len(title) <= self.MAX_TITLE_CHARS:
+                    self._files.setdefault(title, resolved)
         elif self.path.suffix == ".jsonl":
             with open(self.path, "rb") as fh:
                 while True:
@@ -596,9 +851,20 @@ class LocalCorpusSource:
                                 break
                         continue
                     try:
-                        title = json.loads(line)["title"]
+                        record = safe_json_loads(line)
+                        title = record["title"]
                     except (ValueError, KeyError, TypeError):
                         continue
+                    # Hostile records: title must be a short
+                    # string (a list title crashed indexing with
+                    # unhashable-type; a huge title bloats it).
+                    if not isinstance(title, str):
+                        continue
+                    title = sanitize_field(title)
+                    if not title or len(title) > self.MAX_TITLE_CHARS:
+                        continue
+                    if len(self._offsets) >= self.MAX_FILES:
+                        break
                     self._offsets.setdefault(title, offset)
         elif not self.path.exists():
             raise FileNotFoundError(
@@ -624,16 +890,22 @@ class LocalCorpusSource:
                         "utf-8", errors="ignore")
             except OSError:
                 return []
-            return [Page(str(self._files[term]), text[:MAX_PAGE_CHARS])]
+            return [Page(str(self._files[term]),
+                         sanitize_untrusted_text(text)
+                         [:MAX_PAGE_CHARS])]
         if term in self._offsets:
             try:
                 with open(self.path, "rb") as fh:
                     fh.seek(self._offsets[term])
-                    record = json.loads(
+                    record = safe_json_loads(
                         fh.readline(MAX_RESPONSE_BYTES + 1))
             except (OSError, ValueError):
                 return []
-            text = clean_text(str(record.get("text", "")))[:MAX_PAGE_CHARS]
+            raw_text = record.get("text", "") \
+                if isinstance(record, dict) else ""
+            text = clean_text(
+                raw_text if isinstance(raw_text, str) else ""
+            )[:MAX_PAGE_CHARS]
             return [Page(f"{self.path}#{term}", text)] if text else []
         return []
 
@@ -653,9 +925,14 @@ class IngestReport:
                 if self.elapsed_seconds > 0 else 0.0)
 
 
+MAX_BULK_INGEST_TERMS = 100_000
+
+
 def bulk_ingest(cycle: KnowledgeCycle, terms: Iterable[str],
                 found_by: str = "agent",
-                correct_each: bool = False) -> IngestReport:
+                correct_each: bool = False,
+                max_terms: int = MAX_BULK_INGEST_TERMS
+                ) -> IngestReport:
     """Run the Stage 7 learning step over many seed terms.
 
     Contradiction correction runs once at the end by default (it is
@@ -676,7 +953,12 @@ def bulk_ingest(cycle: KnowledgeCycle, terms: Iterable[str],
 
     cycle.source = canonical_source
     try:
-        for term in terms:
+        from itertools import islice
+        for term in islice(terms, max(0, int(max_terms))):
+            if not isinstance(term, str) or not term.strip() \
+                    or len(term) > 500:
+                continue
+            term = sanitize_field(term)
             learned = cycle.learn_term(
                 term, found_by=safe_found_by(found_by))
             report.terms_processed += 1
@@ -739,21 +1021,43 @@ class WikidataSource(_ApiSource):
             "language": self.lang, "limit": "1",
         })
         hits = (search or {}).get("search", [])
-        if not hits:
+        if not isinstance(hits, list) or not hits \
+                or not isinstance(hits[0], dict):
             return []
-        qid = hits[0]["id"]
+        qid = hits[0].get("id")
+        # QID goes into URLs and provenance; only the canonical
+        # form may pass (a hostile/compromised endpoint must not
+        # inject path segments or lookalike identifiers).
+        if not isinstance(qid, str) \
+                or not re.fullmatch(r"Q[1-9][0-9]{0,15}", qid):
+            return []
         entity = self._api({
             "action": "wbgetentities", "ids": qid,
             "props": "claims|labels", "languages": f"{self.lang}|en",
         })
         entities = (entity or {}).get("entities", {})
-        claims = entities.get(qid, {}).get("claims", {})
+        if not isinstance(entities, dict):
+            return []
+        claims = entities.get(qid, {}).get("claims", {}) \
+            if isinstance(entities.get(qid), dict) else {}
+        if not isinstance(claims, dict):
+            return []
         wanted: list[tuple[str, str]] = []  # (relation, value qid)
         for prop, relation in WIKIDATA_RELATIONS.items():
-            for claim in claims.get(prop, [])[:3]:
-                value = (claim.get("mainsnak", {})
-                         .get("datavalue", {}).get("value", {}))
-                if isinstance(value, dict) and value.get("id"):
+            prop_claims = claims.get(prop, [])
+            if not isinstance(prop_claims, list):
+                continue
+            for claim in prop_claims[:3]:
+                if not isinstance(claim, dict):
+                    continue
+                snak = claim.get("mainsnak", {})
+                datavalue = snak.get("datavalue", {}) \
+                    if isinstance(snak, dict) else {}
+                value = datavalue.get("value", {}) \
+                    if isinstance(datavalue, dict) else {}
+                if isinstance(value, dict) and isinstance(
+                        value.get("id"), str) and re.fullmatch(
+                        r"Q[1-9][0-9]{0,15}", value["id"]):
                     wanted.append((relation, value["id"]))
         if not wanted:
             return []
@@ -763,14 +1067,26 @@ class WikidataSource(_ApiSource):
             "props": "labels", "languages": f"{self.lang}|en",
         })
         label_entities = (labels_payload or {}).get("entities", {})
+        if not isinstance(label_entities, dict):
+            return []
         sentences = []
         for relation, value_qid in wanted:
-            labels = label_entities.get(value_qid, {}).get("labels", {})
-            label = (labels.get(self.lang) or labels.get("en")
-                     or {}).get("value")
+            ent = label_entities.get(value_qid, {})
+            labels = ent.get("labels", {}) \
+                if isinstance(ent, dict) else {}
+            if not isinstance(labels, dict):
+                continue
+            label = None
+            for lang in (self.lang, "en"):
+                entry = labels.get(lang)
+                if isinstance(entry, dict) and isinstance(
+                        entry.get("value"), str):
+                    label = entry["value"]
+                    break
             if label:
                 sentences.append(_RELATION_SENTENCE[relation].format(
-                    s=term, o=clean_text(label)))
+                    s=sanitize_field(term)[:500],
+                    o=sanitize_field(clean_text(label))[:500]))
         if not sentences:
             return []
         return [Page(f"https://www.wikidata.org/wiki/{qid}",
@@ -791,8 +1107,15 @@ class WiktionarySource(_ApiSource):
             "exlimit": "max", "titles": term,
         })
         pages = []
-        for page in (payload or {}).get("query", {}).get("pages", {}).values():
-            text = clean_text((page.get("extract") or "").strip())
+        raw_pages = (payload or {}).get("query", {}).get("pages", {})
+        if not isinstance(raw_pages, dict):
+            return []
+        for page in list(raw_pages.values())[:50]:
+            if not isinstance(page, dict):
+                continue
+            extract = page.get("extract")
+            text = clean_text(extract.strip()) \
+                if isinstance(extract, str) else ""
             if text:
                 pages.append(Page(
                     f"https://{self.lang}.wiktionary.org/wiki/"
@@ -850,7 +1173,8 @@ def fetch_url_text(url: str, timeout: float = 15.0,
     text = clean_text(re.sub(r"<[^>]{1,1000}>", "\n", raw))
     text = "\n".join(line.strip() for line in text.splitlines()
                      if line.strip())
-    return Page(url, text[:MAX_PAGE_CHARS]) if text else None
+    return Page(safe_source_url(url),
+                text[:MAX_PAGE_CHARS]) if text else None
 
 
 def wikipedia_source(term: str, lang: str = "ja",
@@ -879,12 +1203,16 @@ def wikipedia_source(term: str, lang: str = "ja",
     if body is None:
         return []
     try:
-        payload = json.loads(body.decode("utf-8"))
+        payload = safe_json_loads(body)
         pages = payload["query"]["pages"].values()
         return [Page(f"https://{lang}.wikipedia.org/wiki/"
                      f"{urllib.parse.quote(term)}",
-                     page["extract"][:MAX_PAGE_CHARS])
-                for page in pages if page.get("extract")]
+                     sanitize_untrusted_text(page["extract"])
+                     [:MAX_PAGE_CHARS])
+                for page in list(pages)[:50]
+                if isinstance(page, dict)
+                and isinstance(page.get("extract"), str)
+                and page["extract"]]
     except Exception:
         return []
 
@@ -1005,24 +1333,40 @@ class GoogleCSESource:
     def __call__(self, term: str) -> list[Page]:
         if not self.available:
             return []
+        # API key in a header, never in the URL: URLs end up in
+        # logs, caches, provenance, and redirect targets.
         query = urllib.parse.urlencode({
-            "key": self.api_key, "cx": self.cx, "q": term,
+            "cx": self.cx, "q": term,
             "num": str(min(self.max_results, 10)),
         })
         url = f"https://www.googleapis.com/customsearch/v1?{query}"
         try:
-            body = _http_get(url, timeout=self.timeout,
-                             opener=self._opener)
+            body = _http_get(
+                url, timeout=self.timeout, opener=self._opener,
+                headers={"X-Goog-Api-Key": self.api_key})
             if body is None:
                 return []
-            payload = json.loads(body.decode("utf-8"))
+            payload = safe_json_loads(body)
+            if not isinstance(payload, dict):
+                return []
         except Exception:
             return []
         pages = []
-        for item in payload.get("items", []):
+        items = payload.get("items", [])
+        if not isinstance(items, list):
+            return []
+        for item in items[:self.max_results]:
+            if not isinstance(item, dict):
+                continue
             link = item.get("link", "")
+            if not isinstance(link, str) or len(link) > 8192:
+                continue
+            title = item.get("title", "")
+            snippet_text = item.get("snippet", "")
             snippet = clean_text(
-                f"{item.get('title', '')}。{item.get('snippet', '')}")
+                f"{title if isinstance(title, str) else ''}。"
+                f"{snippet_text if isinstance(snippet_text, str) else ''}"
+            )[:MAX_PAGE_CHARS]
             if self.fetch_pages and link:
                 fetched = fetch_url_text(link, timeout=self.timeout,
                                          opener=self._opener)
@@ -1030,7 +1374,8 @@ class GoogleCSESource:
                     pages.append(fetched)
                     continue
             if link and snippet:
-                pages.append(Page(link, snippet))
+                pages.append(Page(safe_source_url(link),
+                                  snippet))
         return pages
 
 
@@ -1073,11 +1418,10 @@ class DuckDuckGoSource:
                + urllib.parse.urlencode({"q": term}))
         cache_file = self.cache_dir / (
             hashlib.sha256(url.encode()).hexdigest() + ".html")
-        if cache_file.exists():
+        cached = _read_cache_file(cache_file)
+        if cached is not None:
             self.cache_hits += 1
-            with open(cache_file, "rb") as fh:
-                raw = fh.read(MAX_RESPONSE_BYTES).decode(
-                    "utf-8", errors="ignore")
+            raw = cached.decode("utf-8", errors="ignore")
         else:
             wait = self.min_interval - (time.monotonic()
                                         - self._last_request)
@@ -1093,11 +1437,8 @@ class DuckDuckGoSource:
                 raw = body.decode("utf-8", errors="ignore")
             except Exception:
                 return []
-            try:
-                self.cache_dir.mkdir(parents=True, exist_ok=True)
-                cache_file.write_text(raw, encoding="utf-8")
-            except OSError:
-                pass
+            _write_cache_file(self.cache_dir, cache_file,
+                              raw.encode("utf-8"))
         pages = []
         if "result-link" not in raw:
             return []  # anomaly/block page or no results
@@ -1122,8 +1463,11 @@ class DuckDuckGoSource:
                 if fetched is not None:
                     pages.append(fetched)
                     continue
-            if target and snippet:
-                pages.append(Page(target, f"{title}。{snippet}"))
+            if target and snippet and target.startswith(
+                    ("http://", "https://")):
+                pages.append(Page(safe_source_url(target),
+                                  f"{title}。{snippet}"
+                                  [:MAX_PAGE_CHARS]))
             if len(pages) >= self.max_results:
                 break
         return pages

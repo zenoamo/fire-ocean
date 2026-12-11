@@ -37,6 +37,7 @@ from typing import Iterable
 from urllib.parse import urlparse
 
 from .graph import RelationGraph
+from .sanitize import sanitize_field
 from .sources import (MAX_PAGE_CHARS, IngestReport, available_sources,
                       bulk_ingest, canonical_page,
                       default_browser_source, safe_found_by)
@@ -66,6 +67,15 @@ def _bounded(name: str, value: str, limit: int) -> str:
     value = str(value)
     if len(value) > limit:
         raise ValueError(f"{name} exceeds {limit} characters")
+    # UI-supplied strings land in the graph, audit log, and
+    # rendered HTML: strip control/bidi/zero-width characters
+    # (log forging, visual spoofing, lookalike entities) and
+    # collapse embedded newlines in single-line fields.
+    if limit <= MAX_FIELD_CHARS:
+        value = sanitize_field(value)
+    else:
+        from .sanitize import sanitize_untrusted_text
+        value = sanitize_untrusted_text(value)
     return value
 
 
@@ -162,6 +172,8 @@ class BrowserSession:
     # -- shared search -----------------------------------------------------
     def search(self, query: str, who: str) -> SearchRecord:
         """Search the shared source; both parties see the same results."""
+        if who not in ("human", "agent"):
+            raise ValueError("who must be 'human' or 'agent'")
         query = _bounded("query", query, MAX_QUERY_CHARS)
         results: list[Page] = []
         label = self.source_label
@@ -275,6 +287,8 @@ class BrowserSession:
         """JSON-serializable session state for the UI."""
         triples = []
         for subject in sorted(self.cycle.graph.entities):
+            if len(triples) >= MAX_STATE_TRIPLES:
+                break
             for t in self.cycle.graph.outgoing(subject):
                 prov = self.cycle.provenance.get(
                     (t.subject, t.relation, t.obj))
@@ -302,8 +316,10 @@ class BrowserSession:
                          "source_label": r.source_label}
                         for r in self.history],
             "triples": triples[:MAX_STATE_TRIPLES],
-            "triples_total": len(triples),
-            "audit_log": [{"step": e.step, "detail": e.detail}
+            "triples_total": len(self.cycle.graph),
+            "audit_log": [{"step": sanitize_field(e.step),
+                           "detail": sanitize_field(e.detail)
+                           [:2000]}
                           for e in
                           self.cycle.audit_log[-MAX_STATE_AUDIT:]],
         }

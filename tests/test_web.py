@@ -247,7 +247,8 @@ def test_google_cse_configured_parses_results():
     pages = source("ゼロ知識証明")
     assert pages[0].source == "https://example.com/zk"
     assert "暗号技術の一種" in pages[0].text
-    assert "key=test-key" in opener.calls[0]
+    # API key travels in a header, never in the URL (logs/caches).
+    assert "test-key" not in opener.calls[0]
 
 
 def test_duckduckgo_fallback_parses_and_caches():
@@ -1078,3 +1079,256 @@ def test_wikipedia_source_lang_injection_refused():
         "fire_ocean.sources"
     assert fire_ocean.wikipedia_source(
         "x", lang="evil.example#") == []
+
+
+# --- PC-hardening round: hostile input, secrets, supply chain. ---
+
+def test_sanitize_strips_bidi_control_zero_width():
+    from fire_ocean.sanitize import (has_dangerous_chars,
+                                     sanitize_field,
+                                     sanitize_untrusted_text)
+    evil = "a\u202Eevil\u200bb\x1b[31mred\x07"
+    assert has_dangerous_chars(evil)
+    cleaned = sanitize_untrusted_text(evil)
+    assert not has_dangerous_chars(cleaned)
+    assert "\x1b" not in cleaned and "\u202e" not in cleaned
+    # Single-line fields also lose embedded newlines (log forging).
+    assert sanitize_field("one\ntwo\r\nthree") == "one two three"
+    # Entity-encoded bidi must not survive clean_text either.
+    from fire_ocean.sources import clean_text
+    assert "\u202e" not in clean_text("x&#x202e;y")
+
+
+def test_triple_rejects_dangerous_and_huge_fields():
+    import pytest as _pytest
+    from fire_ocean.graph import Triple
+    for bad in ("a\x1b[31m", "o\u202e", "x\u200by", "a\nb",
+                "x" * 2001):
+        with _pytest.raises(ValueError):
+            Triple(bad, "is_a", "概念")
+    with _pytest.raises(ValueError):
+        Triple("用語", "is_a", "概念", confidence=float("nan"))
+
+
+def test_safe_json_loads_rejects_bombs():
+    import pytest as _pytest
+    from fire_ocean.sources import safe_json_loads
+    assert safe_json_loads(b'{"a": [1, 2]}') == {"a": [1, 2]}
+    # Deep nesting raised RecursionError (escaping ValueError
+    # handlers) before the depth guard.
+    with _pytest.raises(ValueError):
+        safe_json_loads("[" * 10000 + "]" * 10000)
+    with _pytest.raises(ValueError):
+        safe_json_loads('{"a": ' + "9" * 5000 + "}")
+    with _pytest.raises(ValueError):
+        safe_json_loads('{"a": NaN}')
+    # Brackets inside strings do not count toward depth.
+    assert safe_json_loads('{"a": "[[[[[[[["}') == {"a": "[[[[[[[["}
+
+
+def test_canonical_identity_strips_secrets_and_idna():
+    from fire_ocean.sources import canonical_source_identity
+    identity = canonical_source_identity(
+        "https://user:pass@example.com/x?key=SECRET&token=ABC&q=1#frag")
+    assert "SECRET" not in identity and "pass" not in identity
+    assert identity == "web://example.com/x?q=1"
+    # Homograph host displays as punycode, not a visual copy.
+    homograph = canonical_source_identity("https://\u0435xample.com/")
+    assert homograph.startswith("web://xn--")
+
+
+def test_validate_public_url_parser_differentials():
+    from fire_ocean.sources import validate_public_url
+    for bad in ("https://2130706433/",          # inet_aton form
+                "https://0177.0.0.1/",          # octal form
+                "https://127.1/",               # short form
+                "https://0x7f000001/",          # hex form
+                "https://example.com/a b",      # space
+                "https://example.com/a\r\nX: y",  # CRLF smuggling
+                "https://example.com\\" + "@127.0.0.1/",
+                "https://example.com/" + "a" * 9000):
+        assert validate_public_url(bad, resolver=False) is None, bad
+    ok = validate_public_url(
+        "https://example.com/",
+        resolver=lambda h, p: ["93.184.216.34"])
+    assert ok is not None
+
+
+def test_cache_symlink_not_read_or_written_through(tmp_path=None):
+    import os as _os
+    import tempfile as _tempfile
+    from pathlib import Path as _Path
+    from fire_ocean.sources import _read_cache_file, _write_cache_file
+    with _tempfile.TemporaryDirectory() as tmp:
+        root = _Path(tmp)
+        secret = root / "secret.json"
+        secret.write_text('{"secret": true}', encoding="utf-8")
+        cache_dir = root / "cache"
+        cache_dir.mkdir()
+        planted = cache_dir / "deadbeef.json"
+        try:
+            planted.symlink_to(secret)
+        except (OSError, NotImplementedError):
+            return  # platform without symlink privilege
+        # Read side: planted symlink is refused, not parsed.
+        assert _read_cache_file(planted) is None
+        # Write side: replace swaps the link itself; the target
+        # file must not be truncated/overwritten.
+        _write_cache_file(cache_dir, planted, b'{"ok": true}')
+        assert secret.read_text(encoding="utf-8") == '{"secret": true}'
+        assert _read_cache_file(planted) == b'{"ok": true}'
+        if _os.name == "posix":
+            assert oct(planted.stat().st_mode)[-3:] == "600"
+
+
+def test_local_corpus_symlink_escape_and_hostile_jsonl():
+    import tempfile as _tempfile
+    from pathlib import Path as _Path
+    from fire_ocean.sources import LocalCorpusSource
+    with _tempfile.TemporaryDirectory() as tmp:
+        root = _Path(tmp)
+        secret = root / "secret.txt"
+        secret.write_text("SECRET", encoding="utf-8")
+        corpus = root / "corpus"
+        corpus.mkdir()
+        (corpus / "ok.txt").write_text("用語は概念の一種である。",
+                                       encoding="utf-8")
+        try:
+            (corpus / "leak.txt").symlink_to(secret)
+        except (OSError, NotImplementedError):
+            pass
+        source = LocalCorpusSource(corpus)
+        assert source("leak") == []
+        assert source("ok")
+        # Hostile JSONL: unhashable/huge titles must not crash.
+        jsonl = root / "c.jsonl"
+        jsonl.write_text(
+            '{"title": ["x"], "text": "hi"}\n'
+            '{"title": "' + "x" * 5000 + '", "text": "hi"}\n'
+            '{"title": "用語", "text": "用語は概念の一種である。"}\n',
+            encoding="utf-8")
+        source = LocalCorpusSource(jsonl)
+        assert source.titles() == ["用語"]
+        assert source("用語")
+
+
+def test_google_cse_key_sent_as_header_not_url():
+    import json as _json
+    from fire_ocean.sources import GoogleCSESource
+    seen = {}
+
+    class _Resp:
+        status = 200
+        headers = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self, limit):
+            if not hasattr(self, "_rest"):
+                self._rest = _json.dumps({"items": [{
+                    "link": "https://example.com/x?key=leaked",
+                    "title": "題",
+                    "snippet": "用語は概念の一種である",
+                }]}).encode()
+            out, self._rest = self._rest[:limit], self._rest[limit:]
+            return out
+
+    def opener(request, timeout=None):
+        seen["url"] = request.full_url
+        seen["headers"] = dict(request.header_items())
+        return _Resp()
+
+    source = GoogleCSESource(api_key="SECRETKEY", cx="cx123",
+                             opener=opener)
+    pages = source("用語")
+    assert "SECRETKEY" not in seen["url"]
+    assert seen["headers"].get("X-goog-api-key") == "SECRETKEY"
+    # Result-link secrets are stripped from provenance too.
+    assert pages and "leaked" not in pages[0].source
+
+
+def test_livedoor_tar_bomb_caps():
+    import importlib.util as _ilu
+    import io as _io
+    import os as _os
+    import tarfile as _tarfile
+    import tempfile as _tempfile
+    from pathlib import Path as _Path
+    path = _os.path.join(_os.path.dirname(__file__), "..", "examples",
+                         "livedoor_demo.py")
+    spec = _ilu.spec_from_file_location("fo_livedoor", path)
+    demo = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+    with _tempfile.TemporaryDirectory() as tmp:
+        archive = _Path(tmp) / "bomb.tar.gz"
+        with _tarfile.open(archive, "w:gz") as tf:
+            # Traversal-ish / link members and a normal article.
+            info = _tarfile.TarInfo("text/../evil.txt")
+            data = b"url\ndate\ntitle\nbody"
+            info.size = len(data)
+            tf.addfile(info, _io.BytesIO(data))
+            link = _tarfile.TarInfo("text/cat/link.txt")
+            link.type = _tarfile.SYMTYPE
+            link.linkname = "/etc/passwd"
+            tf.addfile(link)
+            info = _tarfile.TarInfo("text/cat/ok.txt")
+            info.size = len(data)
+            tf.addfile(info, _io.BytesIO(data))
+        docs = demo.load_docs(str(archive))
+        assert docs == [("cat", "title\nbody")]
+
+
+def test_browser_ui_escapes_and_csp():
+    import importlib.util as _ilu
+    import os as _os
+    path = _os.path.join(_os.path.dirname(__file__), "..", "examples",
+                         "fire_ocean_browser.py")
+    spec = _ilu.spec_from_file_location("fo_browser_ui2", path)
+    ui = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(ui)
+    ui.SESSION = _BrowserSession(
+        source=_fixture_source, source_label="fixture",
+        allow_fixture_fallback=False)
+    ui.SESSION.human_teach("<script>alert(1)</script>", "is_a",
+                           "'\"><svg onload=alert(2)>")
+    page = ui.render().decode("utf-8")
+    assert "<script>alert(1)</script>" not in page
+    assert "<svg onload" not in page
+    assert "&lt;script&gt;" in page
+    assert "default-src 'none'" in ui.CSP
+
+
+def test_hostile_input_fuzz_no_crash():
+    # Property-style fuzz: random hostile bytes/strings through
+    # the parse/extract/validate surface must never crash or
+    # produce dangerous characters in extracted identities.
+    import random as _random
+    from fire_ocean.prose_extract import extract_prose
+    from fire_ocean.sanitize import has_dangerous_chars
+    from fire_ocean.sources import (canonical_source_identity,
+                                    clean_text, safe_json_loads,
+                                    validate_public_url)
+    rng = _random.Random(20261211)
+    alphabet = list("abcXYZ019 はの一種である。、<>/\\\"'{}[]()|"
+                    "\x00\x1b\x07\u202e\u200b\ufeff\n\t") + \
+        ["<script", "{{", "]]", "https://", "&#x202e;", "Q123"]
+    for _ in range(300):
+        text = "".join(rng.choice(alphabet)
+                       for _ in range(rng.randrange(0, 400)))
+        cleaned = clean_text(text)
+        assert not has_dangerous_chars(cleaned)
+        for triple in extract_prose(text, topic="用語"):
+            assert not has_dangerous_chars(triple.subject)
+            assert not has_dangerous_chars(triple.obj)
+        validate_public_url(text, resolver=False)
+        canonical_source_identity(text)
+        try:
+            safe_json_loads(text)
+        except ValueError:
+            pass
+    # Huge single-token inputs stay bounded.
+    assert len(clean_text("a" * 5_000_000)) <= 1_000_000

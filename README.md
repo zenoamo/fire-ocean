@@ -1076,6 +1076,45 @@ vs. real world separation, freeze rules, no secrets in repo).
   by real-server tests); if they remain open after rescan
   they are stale findings against pre-fix code.
 
+- **PC hardening round (2026-12-11)**: hostile-input audit of
+  every parse/store/render path. Real issues found and fixed,
+  each with tests: deeply nested JSON raised `RecursionError`
+  past the `ValueError` handlers (now depth/size-limited
+  `safe_json_loads` everywhere outside the frozen files);
+  control/bidi/zero-width characters in fetched text, triple
+  fields, and UI inputs (terminal-escape injection, visual
+  spoofing, lookalike entities -- stripped or refused, incl.
+  entity-encoded forms after HTML unescape); secret-looking
+  query parameters and userinfo leaking into provenance/audit
+  (stripped; homograph hosts punycoded); the Google CSE API key
+  travelled in the request URL (now an `X-Goog-Api-Key` header,
+  dropped on cross-host/downgrade redirects); predictable cache
+  filenames could be pre-planted symlinks (reads refuse
+  symlinks, writes are atomic O_EXCL + replace at mode 0600 in
+  a 0700 directory, so a planted link is never written
+  through); `LocalCorpusSource` followed symlinks out of the
+  corpus root and crashed on unhashable JSONL titles (both
+  fixed, file/title counts capped); the livedoor tarball had
+  no member/total-decompressed caps and its download followed
+  redirects anywhere (now same-host HTTPS only, size/time
+  capped, tar members/docs/total text capped, links and
+  traversal names skipped, nothing extracted to disk);
+  non-canonical numeric host forms (`2130706433`, `0177.0.0.1`,
+  `127.1`, hex) and whitespace/control/backslash URLs are
+  refused by the SSRF validator (parser differentials); the
+  Browser UI gained a CSP (`default-src 'none'`), form-field
+  and content-type limits, and path allowlists on top of the
+  existing escaping/CSRF/Host/Origin checks. Audited and found
+  clean: no `eval`/`exec`/`subprocess`/`pickle`/XML anywhere,
+  no template engine, API keys only from the environment.
+  Supply chain: dependency ranges bounded in `pyproject.toml`,
+  Dependabot grouped with cooldown, `SECURITY.md` and
+  `docs/pc-security-checklist.md` added; workflow permission
+  tightening is recorded in `docs/ci-hardening-proposal.md`
+  (not yet applied -- the integration cannot push workflow
+  files). Residual: this is still Python running with the
+  user's privileges, not a sandbox.
+
 ## Honest limits
 
 - Prototype only: no language understanding, no learned embeddings,
