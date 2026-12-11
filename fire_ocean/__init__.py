@@ -37,6 +37,12 @@ from .autonomy import (Partition, Schema, SelfImprovingAgent,
                        extract_schema, format_autonomy,
                        learn_transitions, peer_predict, plan,
                        run_autonomy, transfer_schema)
+from .weakness import (format_weakness, run_weakness)
+from .structure_search import (SearchConfig, cross_search,
+                               observe_eig, prior_ablation,
+                               search_structure)
+from .evidence_book import EvidenceBook, intervention_report
+from .text_transfer import run_text_transfer
 from .autonomy2 import (CompositionSchema, CyclicSchema,
                         NoisyTransferResult, SchemaChoice,
                         SparsePartition,
@@ -87,6 +93,10 @@ __all__ = [
     "predict_composition", "predict_cyclic", "run_autonomy2",
     "schema_scores", "select_schema", "sparse_partition",
     "transfer_noisy",
+    "format_weakness", "run_weakness",
+    "SearchConfig", "cross_search", "observe_eig", "prior_ablation",
+    "search_structure", "EvidenceBook", "intervention_report",
+    "run_text_transfer",
     "KnowledgeCycle", "Page", "cluster_sources",
     "RLSReadout", "RelationalWorld",
     "evolve", "extract_triples", "seed_graph", "simulated_web_source",

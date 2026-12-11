@@ -955,6 +955,94 @@ composition), signature coloring, and active-observation
 scoring; which schema fits, the partition, positions,
 steps, base relation, and query choices are the system's.
 
+### Weakness round: open hypotheses, prior ablations, low budgets
+
+`fire_ocean/structure_search.py`, `evidence_book.py`, and
+`text_transfer.py` (`python examples/evaluate_weakness.py`,
+seeds and splits fixed in `fire_ocean/weakness.py`).  Still
+not AGI.  The frozen evaluation files are unchanged.  Full
+write-up: [`docs/weakness-elimination.md`](docs/weakness-elimination.md).
+
+The new hypothesis class is declared, not discovered: majority,
+spectral blocks, a merge that is not spectral and not DSATUR,
+relation composition, and regular translations of every abelian
+group whose order equals the entity count.  A hypothesis is
+kept only when training edges are perfectly consistent and
+validation answers are perfectly correct, at coverage at least
+0.5.  Otherwise the probe is abstained.  Probe labels are not
+an input to that choice.
+
+Held-out families that are not branches in the searcher
+(`fire_ocean/heldout_families.py`), seeds 0–7, 60/20/20 split.
+Accuracy counts abstention as wrong.  "Old schema" is
+`select_schema` (block / single-cycle / composition) on the
+same train+validation pool:
+
+| family | accepted | accuracy | correct when answering | old schema |
+|---|---:|---:|---:|---:|
+| bitflip (Z_2)^3 | 1.000 | 0.958 | 1.000 | 0.000 |
+| torus Z_4×Z_4 | 1.000 | 0.964 | 1.000 | 0.339 |
+| cycle Z_8 | 0.875 | 0.875 | 1.000 | 1.000 |
+| reflection | 0.000 | 0.000 | (never answers) | 0.000 |
+| random maps | 0.000 | 0.000 | (never answers) | 0.000 |
+
+Bitflip and the torus are outside the old menu: the old menu
+scores 0.000 and 0.339.  When this search answers, those
+answers were correct on these seeds.  It does not answer
+everything.  Cycle seed 3 abstains (the old cyclic fitter,
+which also trains on the validation edges, still scores
+1.000).  Reflection is non-abelian and is rejected, which is
+the supported outcome, not a solution of the dihedral group.
+Random maps are rejected on seeds 0–7.  Two-fold validation
+on the cycle abstains (accuracy 0.000) where the single split
+scores 1.000.
+
+Prior ablation, one split, probe accuracy.  On group-shift,
+spectral+peer and coloring+peer are 1.000, merge+lookup
+0.733, random partition 0.000, majority 0.133, translation
+0.000.  The peer lookup is necessary there; replacing spectral
+and coloring by the merge loses accuracy; translation does
+nothing.  On bitflip the pattern reverses: translation 1.000,
+every block method 0.000.  Neither prior stack covers both
+families.
+
+Active observation on bitflip, seeds 0–2, same posterior
+predictor.  Budget 4: information gain 0.000, random 0.056,
+existing cover/bridge 0.111.  Budget 8: 0.444, 0.222, 0.333.
+Gain does not help at the smallest budget.  It helps at 8,
+and 0.444 is still far from the full-split accuracy.
+
+Self-improvement starts from cyclic groups only.  On
+validation seeds 0 and 1 the score moves 0.200 → 0.600 when
+all abelian groups are allowed, and a proposal that disables
+structure scores 0.000 and is not selected.  Test seeds 10
+and 11 are not arguments of selection.  Their mean accuracy
+after the selected config is 0.833: seed 11's bitflip run
+keeps Z_4×Z_2, answers with conditional accuracy 1.000, and
+covers only 0.333 of the probe.
+
+Real prose (`REAL_PROSE_CASES` train/validation,
+`REAL_PROSE_HELDOUT` test; gold is not written into the
+memory): 14 extracted training triples, subject overlap 0,
+support threshold 2 chosen on validation.  Test memory
+abstains on every gold query (utility 0.000, unsupported
+predictions 0).  Majority utility is -0.143.  Abstaining
+beats guessing.  No relational fact transferred to an unseen
+topic.
+
+Evidence book: five copies from one source count once;
+a 1–1 conflict abstains; a third independent source selects
+the corroborated object and keeps the contradiction on record.
+An umbrella/rain association of phi 1.0 falls to 0.0 under an
+intervention on the umbrella.  `causal_claim` stays false.
+
+What this round does not solve: non-abelian actions, the
+cycle split that abstains, partial coverage when a coarser
+group also fits validation, information gain below a handful
+of observations, the gap between merge and spectral on
+group-shift, and any transfer of facts across real topics.
+The hypothesis class is still a human prior.
+
 
 ## Run
 
@@ -976,6 +1064,7 @@ python examples/evaluate_prose.py       # prose fixture + real-web observation
 python examples/evaluate_generalization.py # transfer / ablation measurements
 python examples/evaluate_autonomy.py   # self-discovery / schema transfer / self-improvement
 python examples/evaluate_autonomy2.py  # sparse discovery / schema selection / noisy gates
+python examples/evaluate_weakness.py  # held-out schemas, ablations, low budgets
 python examples/fire_ocean_browser.py   # real multi-source search UI
 python examples/livedoor_demo.py --quick
 python examples/benchmark_scale.py
@@ -983,8 +1072,8 @@ python examples/benchmark_scale.py
 
 Repository map: `fire_ocean/` is the package (graph, reservoir,
 model, web cycle, sources, prose extraction, evaluation,
-adversarial fixtures); `examples/` holds runnable demos and
-evaluation scripts; `tests/` holds four consolidated test files;
+adversarial fixtures, structure search); `examples/` holds runnable demos and
+evaluation scripts; `tests/` holds the consolidated test files;
 `docs/evaluation-freeze.md` is the frozen evaluation contract.
 See `CONTRIBUTING.md` for the measurement discipline (fixture
 vs. real world separation, freeze rules, no secrets in repo).

@@ -657,7 +657,8 @@ def test_heldout_set_is_separate_from_defense():
         "primary_entails_both", "tautological_prediction",
         "citation_cycle"}
     with open(os.path.join(
-            ROOT, "fire_ocean", "heldout_attacks.py")) as fh:
+            ROOT, "fire_ocean", "heldout_attacks.py"),
+            encoding="utf-8") as fh:
         source = fh.read()
     # Only the Page data type may be imported from the defense
     # side; no adjudication / scoring logic.
@@ -765,7 +766,8 @@ def test_frozen_scenario_set_shape():
 
 def test_freeze_manifest_hashes_match():
     with open(os.path.join(
-            ROOT, "docs", "evaluation-freeze.md")) as fh:
+            ROOT, "docs", "evaluation-freeze.md"),
+            encoding="utf-8") as fh:
         doc = fh.read()
     entries = re.findall(
         r"\| `([^`]+)` \| `([0-9a-f]{64})` \|", doc)
