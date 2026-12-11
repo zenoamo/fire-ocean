@@ -52,7 +52,8 @@ _FROZEN_EXTRACT = web_cycle.extract_triples
 
 
 def extract_combined(text: str, topic: str = "",
-                     prose: bool = False) -> list[Triple]:
+                     prose: bool = False,
+                     prose_min_confidence: float = 0.0) -> list[Triple]:
     """Frozen extraction, optionally merged with prose extraction.
 
     ``prose=False`` (default) returns exactly
@@ -64,7 +65,8 @@ def extract_combined(text: str, topic: str = "",
     if not prose:
         return triples
     seen = {(t.subject, t.relation, t.obj) for t in triples}
-    for triple in extract_prose(text, topic=topic):
+    for triple in extract_prose(
+            text, topic=topic, min_confidence=prose_min_confidence):
         key = (triple.subject, triple.relation, triple.obj)
         if key not in seen:
             seen.add(key)
@@ -80,14 +82,24 @@ class ProseKnowledgeCycle(KnowledgeCycle):
     the same provenance/adjudication machinery.  ``learn_term``
     passes the queried term as the prose extractor's topic, so
     omitted-subject sentences can attach to it.
+    ``prose_min_confidence`` gates low-confidence prose triples
+    out before adjudication (default 0.0 keeps all; the
+    real-prose corpus suggests ~0.7 trades recall for precision).
     """
+
+    def __init__(self, *args, prose_min_confidence: float = 0.0,
+                 **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.prose_min_confidence = prose_min_confidence
 
     def learn_term(self, term: str,
                    found_by: str = "agent") -> LearnReport:
         original = web_cycle.extract_triples
 
         def combined(text: str) -> list[Triple]:
-            return extract_combined(text, topic=term, prose=True)
+            return extract_combined(
+                text, topic=term, prose=True,
+                prose_min_confidence=self.prose_min_confidence)
 
         web_cycle.extract_triples = combined  # type: ignore[misc]
         # Same ingestion-boundary rules as Browser/bulk: scheme-

@@ -86,6 +86,10 @@ def _read_capped(resp, limit: int = MAX_RESPONSE_BYTES,
     production transport also sets the socket timeout to the
     remaining budget.
     """
+    if not (0 < limit <= MAX_RESPONSE_BYTES):
+        raise ValueError(
+            f"read limit must be in (0, {MAX_RESPONSE_BYTES}], "
+            f"got {limit}")
     chunks: list[bytes] = []
     remaining = limit
     while remaining > 0:
@@ -129,16 +133,32 @@ def canonical_source_identity(source: str) -> str:
 
 
 def canonical_page(page: Page) -> Page:
-    """Page with scheme-insensitive source/citation identities."""
+    """Sanitize an untrusted page at the ingestion boundary.
+
+    Scheme-insensitive source identity (http/https copies of one
+    publisher cluster as one source) and -- trust-boundary
+    hardening -- removal of self-declared adjudication metadata:
+    a fetched page must not be able to declare its own validity
+    period / sense context (evading contradiction handling), a
+    primary source, verification paths, falsifiability, or
+    executable artifacts (primary text / verification cases /
+    predictions it authored itself) and have the frozen cycle
+    treat those declarations as evidence.  Real-web sources
+    supply none of this metadata; experiments that need it call
+    the frozen cycle directly with fixture pages, bypassing this
+    boundary deliberately.  Citation/dependency edges are kept
+    (they only ever *reduce* independence) but canonicalized.
+    """
     from dataclasses import replace
     return replace(
         page,
         source=canonical_source_identity(page.source),
+        valid_from=None, valid_to=None, context="",
         cites=tuple(canonical_source_identity(c) for c in page.cites),
         depends_on=tuple(canonical_source_identity(d)
                          for d in page.depends_on),
-        primary_source=(canonical_source_identity(page.primary_source)
-                        if page.primary_source else ""))
+        primary_source="", verification=(), falsifiable=False,
+        primary_text="", verification_cases=(), predictions=())
 
 
 def safe_found_by(found_by: str) -> str:
@@ -185,11 +205,31 @@ _BLOCKED_HOST_SUFFIXES = (".localhost", ".local", ".internal")
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 
+_TRANSLATION_NETWORKS = tuple(
+    ipaddress.ip_network(cidr) for cidr in (
+        "64:ff9b::/96",      # NAT64 well-known prefix
+        "64:ff9b:1::/48",    # NAT64 local-use prefix
+        "::/96",             # IPv4-compatible (deprecated)
+        "2001::/32",         # Teredo (embeds an IPv4 endpoint)
+    ))
+
+
 def _is_public_ip(text: str) -> bool:
     try:
-        return ipaddress.ip_address(text).is_global
+        address = ipaddress.ip_address(text)
     except ValueError:
         return False
+    if not address.is_global:
+        return False
+    # ``is_global`` alone is not enough: NAT64/Teredo/compatible
+    # addresses can embed a private or metadata IPv4 target
+    # (e.g. 64:ff9b::a9fe:a9fe embeds 169.254.169.254 and
+    # reports is_global=True), and a translation gateway could
+    # deliver the connection there.  Refuse the whole prefixes.
+    if isinstance(address, ipaddress.IPv6Address) and any(
+            address in network for network in _TRANSLATION_NETWORKS):
+        return False
+    return True
 
 
 def _default_resolver(host: str, port: int) -> list[str]:
@@ -363,15 +403,23 @@ def _http_get(url: str, timeout: float = 15.0,
     return None  # redirect limit exceeded
 
 
+# Bounded quantifiers throughout: unclosed markup in hostile
+# text ("<script" repeated, "{{" without "}}") must not turn
+# cleanup quadratic (measured: "<script" x20000 took 1.7 s and
+# x40000 did not finish in 10 s with unbounded [^>]+ / .*?).
 _WIKITEXT_PATTERNS = [
-    (re.compile(r"\{\{[^{}]*\}\}"), ""),          # templates {{...}}
-    (re.compile(r"\[\[(?:[^\]|]*\|)?([^\]]+)\]\]"), r"\1"),  # [[a|b]] -> b
-    (re.compile(r"\[(?:https?://\S+)\s+([^\]]+)\]"), r"\1"),
-    (re.compile(r"<ref[^>]*>.*?</ref>", re.S), ""),
-    (re.compile(r"<[^>]+>"), ""),
-    (re.compile(r"^=+\s*(.*?)\s*=+$", re.M), r"\1"),  # headings
-    (re.compile(r"'{2,}"), ""),                       # bold/italic marks
+    (re.compile(r"\{\{[^{}]{0,2000}\}\}"), ""),   # templates
+    (re.compile(r"\[\[(?:[^\]|]{0,500}\|)?([^\]]{1,500})\]\]"),
+     r"\1"),                                        # [[a|b]] -> b
+    (re.compile(r"\[(?:https?://\S{1,2000})\s+([^\]]{1,500})\]"),
+     r"\1"),
+    (re.compile(r"<ref[^>]{0,500}>[^<]{0,10000}</ref>"), ""),
+    (re.compile(r"<[^>]{1,1000}>"), ""),
+    (re.compile(r"^=+\s*(.{0,500}?)\s*=+$", re.M), r"\1"),
+    (re.compile(r"'{2,}"), ""),                       # bold/italic
 ]
+
+MAX_CLEAN_CHARS = 1_000_000
 
 
 def clean_text(text: str) -> str:
@@ -381,6 +429,7 @@ def clean_text(text: str) -> str:
     markup still leaks through; graph triples must contain clean
     terms, never [[links]] or {{templates}}.
     """
+    text = text[:MAX_CLEAN_CHARS]
     for pattern, repl in _WIKITEXT_PATTERNS:
         text = pattern.sub(repl, text)
     return html_lib.unescape(text)
@@ -751,6 +800,36 @@ class WiktionarySource(_ApiSource):
         return pages
 
 
+def _strip_script_style(raw: str) -> str:
+    """Remove <script>/<style> blocks in linear time.
+
+    The regex form (``<(script|style)[^>]*>.*?</\\1>``) is
+    quadratic on unclosed tags in hostile pages; this scanner
+    only moves forward.  An unclosed block drops the rest of
+    the document, which is the safe direction for extraction.
+    """
+    lowered = raw.lower()
+    out: list[str] = []
+    pos = 0
+    while pos < len(raw):
+        starts = [i for i in (lowered.find("<script", pos),
+                              lowered.find("<style", pos))
+                  if i != -1]
+        if not starts:
+            out.append(raw[pos:])
+            break
+        start = min(starts)
+        tag = "script" if lowered.startswith("<script", start) \
+            else "style"
+        out.append(raw[pos:start])
+        out.append(" ")
+        close = lowered.find(f"</{tag}>", start)
+        if close == -1:
+            break
+        pos = close + len(tag) + 3
+    return "".join(out)
+
+
 def fetch_url_text(url: str, timeout: float = 15.0,
                    opener: Callable | None = None,
                    resolver: Callable | None = None) -> Page | None:
@@ -767,12 +846,47 @@ def fetch_url_text(url: str, timeout: float = 15.0,
     if body is None:
         return None
     raw = body.decode("utf-8", errors="ignore")
-    raw = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw,
-                 flags=re.S | re.I)
-    text = clean_text(re.sub(r"<[^>]+>", "\n", raw))
+    raw = _strip_script_style(raw)
+    text = clean_text(re.sub(r"<[^>]{1,1000}>", "\n", raw))
     text = "\n".join(line.strip() for line in text.splitlines()
                      if line.strip())
     return Page(url, text[:MAX_PAGE_CHARS]) if text else None
+
+
+def wikipedia_source(term: str, lang: str = "ja",
+                     timeout: float = 10.0) -> list[Page]:
+    """Safe replacement for the frozen ``web_cycle.wikipedia_source``.
+
+    The frozen original interpolates ``lang`` into the hostname
+    unvalidated (host injection: ``lang="evil.example#"``) and
+    reads the response uncapped.  This wrapper validates the
+    language code, fetches through the SSRF-guarded capped
+    transport, and is what the package exports; the frozen
+    function remains reachable only by importing it directly
+    from ``web_cycle`` (documented residual, unfreeze to remove).
+    """
+    try:
+        lang = _validate_lang(lang)
+    except ValueError:
+        return []
+    query = urllib.parse.urlencode({
+        "action": "query", "prop": "extracts", "explaintext": "1",
+        "exintro": "1", "format": "json", "titles": term,
+    })
+    body = _http_get(
+        f"https://{lang}.wikipedia.org/w/api.php?{query}",
+        timeout=timeout)
+    if body is None:
+        return []
+    try:
+        payload = json.loads(body.decode("utf-8"))
+        pages = payload["query"]["pages"].values()
+        return [Page(f"https://{lang}.wikipedia.org/wiki/"
+                     f"{urllib.parse.quote(term)}",
+                     page["extract"][:MAX_PAGE_CHARS])
+                for page in pages if page.get("extract")]
+    except Exception:
+        return []
 
 
 class MultiSource:
@@ -988,9 +1102,11 @@ class DuckDuckGoSource:
         if "result-link" not in raw:
             return []  # anomaly/block page or no results
         for match in re.finditer(
-                r"href=['\"]([^'\"]+)['\"]\s+class=['\"]result-link['\"]"
-                r"[^>]*>(.*?)</a>.*?class=['\"]result-snippet['\"]"
-                r"[^>]*>(.*?)</td>",
+                r"href=['\"]([^'\"]{1,2000})['\"]\s+"
+                r"class=['\"]result-link['\"]"
+                r"[^>]{0,500}>(.{0,2000}?)</a>.{0,5000}?"
+                r"class=['\"]result-snippet['\"]"
+                r"[^>]{0,500}>(.{0,5000}?)</td>",
                 raw, flags=re.S):
             href = html_lib.unescape(match.group(1))
             # DDG wraps targets in a redirect: //duckduckgo.com/l/?uddg=
@@ -998,8 +1114,8 @@ class DuckDuckGoSource:
                 "https:" + href if href.startswith("//") else href)
             target = urllib.parse.parse_qs(
                 parsed.query).get("uddg", [href])[0]
-            title = clean_text(re.sub(r"<[^>]+>", "", match.group(2)))
-            snippet = clean_text(re.sub(r"<[^>]+>", "", match.group(3)))
+            title = clean_text(re.sub(r"<[^>]{1,1000}>", "", match.group(2)))
+            snippet = clean_text(re.sub(r"<[^>]{1,1000}>", "", match.group(3)))
             if self.fetch_pages and target.startswith("http"):
                 fetched = fetch_url_text(target, timeout=self.timeout,
                                          opener=self._opener)

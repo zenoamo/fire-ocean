@@ -16,8 +16,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from fire_ocean.extraction import ProseKnowledgeCycle
 from fire_ocean.prose_extract import extract_prose, score_extraction
 from fire_ocean.prose_fixture import PROSE_CASES
+from fire_ocean.real_prose import (REAL_PROSE_CASES,
+                                   REAL_PROSE_HELDOUT,
+                                   score_real_prose)
+from fire_ocean.web_cycle import Page
 from fire_ocean.sources import WikidataSource, WikipediaSource
 from fire_ocean.web_cycle import extract_triples
 
@@ -82,6 +87,50 @@ def realweb_part() -> None:
           "are for eyeballing extraction quality only.")
 
 
+def real_prose_part() -> None:
+    """Hand-judged real-prose corpus (offline, reproducible).
+
+    Tuning passages were used to improve the extractor; held-out
+    passages were gold-annotated before the improved extractor
+    ran on them, then a second general-pattern round used their
+    error types, so post-round held-out numbers are not pure.
+    Graph pollution: corpus passages fed through
+    ProseKnowledgeCycle as pages; wrong triples that enter the
+    graph are counted against gold, ungated vs confidence gate.
+    """
+    print()
+    print("== Real-prose corpus (hand-judged, lenient scoring) ==")
+    for name, cases in [("tuning", REAL_PROSE_CASES),
+                        ("heldout", REAL_PROSE_HELDOUT)]:
+        for gate in (0.0, 0.7):
+            score = score_real_prose(
+                cases,
+                lambda text, topic, g=gate: extract_prose(
+                    text, topic=topic, min_confidence=g))
+            print(f"{name} gate={gate}: precision="
+                  f"{score.precision:.3f} recall={score.recall:.3f} "
+                  f"tp={score.true_positives} "
+                  f"fp={score.false_positives} "
+                  f"fn={score.false_negatives} strict_precision="
+                  f"{score.strict_precision:.3f}")
+    print("Graph pollution (triples entering the graph):")
+    for gate in (0.0, 0.7):
+        entered = wrong = 0
+        for case in REAL_PROSE_CASES + REAL_PROSE_HELDOUT:
+            cycle = ProseKnowledgeCycle(
+                source=lambda term, c=case: [
+                    Page(f"https://example.org/{c.topic}", c.text)],
+                prose_min_confidence=gate)
+            added = cycle.learn_term(case.topic).triples_added
+            score = score_real_prose(
+                [case], lambda text, topic, a=added: a)
+            entered += len(added)
+            wrong += score.false_positives
+        print(f"gate={gate}: entered={entered} wrong={wrong} "
+              f"pollution={wrong / entered if entered else 0:.3f}")
+
+
 if __name__ == "__main__":
     fixture_part()
+    real_prose_part()
     realweb_part()

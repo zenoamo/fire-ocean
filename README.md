@@ -657,8 +657,9 @@ extractor) and `ProseKnowledgeCycle`, a `KnowledgeCycle`
 subclass whose `learn_term` also learns prose triples through
 the same provenance / two-axis adjudication / abstention
 machinery.  Choosing that class is the explicit decision;
-real-prose precision remains unmeasured either way.
-`python examples/evaluate_prose.py` runs both parts below.
+real-prose precision is measured on a small hand-judged
+corpus below, not assumed.
+`python examples/evaluate_prose.py` runs the parts below.
 
 Held-out prose fixture (`fire_ocean/prose_fixture.py`, 54 cases,
 46 gold triples, exact-match scoring): old frozen extractor
@@ -679,9 +680,54 @@ Prose share of new-extractor triples: 3/20 = 0.150, up from
 eyeball quality: one plausible classification, one long
 definitional object, one ambiguous pronoun-resolved subject)
 means extraction is still the bottleneck.  Recall on real
-prose remains tiny; precision on real prose is unmeasured
-(no ground truth), and the eyeball sample warns against
-assuming the fixture precision transfers.
+prose remains tiny; precision on real prose was unmeasured
+at that point, and the eyeball sample warns against assuming
+the fixture precision transfers.
+
+Real-prose corpus measurement (2026-12-11, later same day):
+`fire_ocean/real_prose.py` holds 12 short excerpts of real
+published prose (Japanese/English Wikipedia leads, a Japan
+Meteorological Agency explainer, an English explainer article)
+with hand-written gold triples (41 gold), scored leniently
+(relation exact, subject/object up to containment; strict
+exact-match precision reported alongside).  One annotator,
+small sample: a difficulty measurement, not a population
+estimate.  Before this round, on the 8 tuning passages
+(27 gold): precision 0.875 (8 predicted), recall 0.259,
+strict precision 0.375.  Error types: clause splitting on 、
+destroyed topic sentences (富士山は、日本の活火山である
+yielded nothing), subject fragments from split clauses
+(あるい is_a …), end-anchored patterns missing trailing
+modifiers (located on Honshu, discovered in 1779 by …),
+embedded relations (Yに属するZである), coordinated objects,
+appositives, and hedged/negated forms not in the guard lists.
+Improvements: whole-sentence matching before clause chaining
+with containment deduplication, embedded-relation and
+appositive patterns, coordination splitting, subject/object
+head trimming, wider negation/hedge guards, and a heuristic
+confidence score with an opt-in gate
+(`extract_prose(min_confidence=...)`,
+`ProseKnowledgeCycle(prose_min_confidence=...)`; default
+keeps everything).  After: tuning precision 1.000 / recall
+0.926 (strict precision 0.680); 4 held-out passages
+(gold written before the improved extractor ran on them)
+first measured precision 0.600 / recall 0.231, and after a
+second general-pattern round using their error types
+(members-of, endemic-to, scattered-throughout, とは…をいう,
+embedded 生息する) precision 0.933 / recall 1.000 -- that
+second number is no longer pure held-out.  Confidence gate
+0.7 on all 12 passages: precision 0.975 -> 1.000, recall
+0.951 -> 0.659, so the gate buys precision with recall.
+Graph pollution: feeding the 12 passages through
+`ProseKnowledgeCycle` as pages, 35 triples entered the graph
+ungated and 0 were wrong against gold (the one false
+positive's subject was not the queried term and never
+entered); gated at 0.7, 23 entered, 0 wrong.  Remaining
+wall: strict precision is only ~0.68-0.80 (objects still
+carry modifiers: 日本の活火山, 哺乳類のうちローラシア獣上目),
+naming constructions (これを「プレート」と呼びます) and
+implicit category heads (玄武岩質成層火山で構成され) are
+missed, and 12 passages cannot certify real-web precision.
 
 ### Generalization / transfer measurements (2026-12-11)
 
@@ -959,11 +1005,20 @@ vs. real world separation, freeze rules, no secrets in repo).
   has a total time budget across the whole redirect chain
   (chunked reads re-check the deadline, so slow-drip responses
   are bounded in time as well as bytes).
-  One residual: `wikipedia_source` in the frozen `web_cycle.py`
-  still reads its (fixed-host Wikipedia API) response uncapped
-  and interpolates `lang` unvalidated; it is not used by the
-  Browser default path, and fixing it requires explicitly
-  unfreezing the evaluation contract.
+  The frozen `web_cycle.wikipedia_source` still interpolates
+  `lang` unvalidated and reads uncapped, so the package now
+  exports a safe replacement from `sources.py` (validated
+  language code, SSRF-guarded capped transport); the frozen
+  original is reachable only by importing it directly from
+  `web_cycle`, and removing it requires explicitly unfreezing
+  the evaluation contract. Translation/compatible IPv6
+  prefixes (NAT64 `64:ff9b::/96`, `64:ff9b:1::/48`, Teredo
+  `2001::/32`, `::/96`) are refused outright: they can embed a
+  private/metadata IPv4 target while `is_global` reports True
+  (measured: `64:ff9b::a9fe:a9fe` embeds 169.254.169.254).
+  Markup cleanup is bounded/linear: unclosed-tag input
+  (`"<script"` x40000) previously took >10 s (quadratic regex),
+  now ~0.06 s; read limits are validated against the hard cap.
 - **Browser UI CSRF/Origin**: the loopback UI embeds a
   per-process CSRF token in every POST form, verifies it before
   any state change, refuses foreign `Origin` headers, and
@@ -1006,7 +1061,20 @@ vs. real world separation, freeze rules, no secrets in repo).
   evidence-evaluation code treating fetched text as *evidence
   to be checked* -- not as trusted/authenticated input -- is
   the design, so a data-authenticity alert there is a false
-  positive.
+  positive. Trust-boundary hardening at the same ingestion
+  boundaries: self-declared adjudication metadata on fetched
+  pages (validity period, sense context, primary source,
+  verification paths, falsifiability, and self-authored
+  executable artifacts) is stripped before the frozen cycle
+  sees it, so a page cannot declare its own evidence tier or
+  evade contradiction handling with a fabricated context.
+  Experiments that need that metadata call the frozen cycle
+  directly with fixture pages. The Browser UI Host/CSRF
+  alerts (#6/#3) point at `do_GET`/`do_POST` lines that
+  already enforce the loopback Host allowlist, Origin check,
+  and per-process CSRF token before any state change (covered
+  by real-server tests); if they remain open after rescan
+  they are stale findings against pre-fix code.
 
 ## Honest limits
 

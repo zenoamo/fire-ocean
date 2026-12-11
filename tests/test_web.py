@@ -962,3 +962,119 @@ def test_slow_drip_response_is_time_bounded():
                      resolver=_PUBLIC)
     assert body is None
     assert _time.monotonic() - start < 1.0
+
+
+# --- real-prose corpus + confidence gate (2026-12-11) ---
+
+from fire_ocean.real_prose import (REAL_PROSE_CASES,
+                                   REAL_PROSE_HELDOUT,
+                                   score_real_prose)
+
+
+def test_real_prose_corpus_scores():
+    # Hand-judged real excerpts; lenient scoring.  Thresholds are
+    # regression floors, not population claims (12 passages,
+    # one annotator; tuning passages informed the patterns).
+    for cases in (REAL_PROSE_CASES, REAL_PROSE_HELDOUT):
+        score = score_real_prose(
+            cases, lambda text, topic: extract_prose(
+                text, topic=topic))
+        assert score.precision >= 0.9
+        assert score.recall >= 0.85
+
+
+def test_real_prose_constructions():
+    triples = extract_prose(
+        "富士山は、日本の活火山である。山梨県と静岡県に跨る。",
+        topic="富士山")
+    keys = {(t.subject, t.relation, t.obj) for t in triples}
+    assert ("富士山", "located_in", "山梨県") in keys
+    assert ("富士山", "located_in", "静岡県") in keys
+    triples = extract_prose(
+        "Mount Fuji is an active stratovolcano located on the "
+        "Japanese island of Honshu.", topic="Mount Fuji")
+    keys = {(t.subject, t.relation, t.obj) for t in triples}
+    assert ("Mount Fuji", "is_a", "active stratovolcano") in keys
+    assert ("Mount Fuji", "located_in", "Honshu") in keys
+    # Subject-fragment claims from clause splitting are suppressed.
+    triples = extract_prose(
+        "クジラは、哺乳類の鯨目、あるいは鯨偶蹄目の鯨下目に属する"
+        "水生動物の総称である。", topic="クジラ")
+    assert all(t.subject == "クジラ" for t in triples)
+
+
+def test_prose_confidence_gate():
+    text = ("ジャイアントパンダの最大の脅威は生息地の喪失と"
+            "破壊である。パンダは哺乳類に分類される。")
+    ungated = extract_prose(text, topic="パンダ")
+    gated = extract_prose(text, topic="パンダ", min_confidence=0.7)
+    assert len(gated) < len(ungated)
+    assert all(t.confidence >= 0.7 for t in gated)
+    merged = extract_combined(text, topic="パンダ", prose=True,
+                              prose_min_confidence=0.7)
+    assert all(t.confidence >= 0.7 or t.subject == "パンダ"
+               for t in merged)
+
+
+# --- security alert round 2 (2026-12-11): #17/#16/#14/#13/#12/#11/#15 ---
+
+def test_ssrf_translation_prefixes_refused():
+    # NAT64/Teredo/IPv4-compatible can embed private/metadata IPv4
+    # while is_global reports True.
+    for url in ("http://[64:ff9b::a9fe:a9fe]/",
+                "http://[64:ff9b:1::a9fe:a9fe]/",
+                "http://[::127.0.0.1]/",
+                "http://[2001::7f00:1]/"):
+        assert _validate_url(url) is None, url
+    # DNS answers in translation space are refused too.
+    assert _validate_url(
+        "https://example.com/",
+        resolver=lambda h, p: ["64:ff9b::a9fe:a9fe"]) is None
+
+
+def test_markup_cleanup_not_quadratic():
+    import time as _time
+    hostile = "<script" * 40000
+    start = _time.monotonic()
+    clean_text(hostile)
+    assert _time.monotonic() - start < 2.0
+    page = _fetch_url_text(
+        "https://example.com/x",
+        opener=lambda req, timeout=None: _Response(
+            ("<p>hi</p><script>alert(1)</script>"
+             "<style>x</style>bye").encode()))
+    assert page is not None and "alert" not in page.text
+    assert "hi" in page.text and "bye" in page.text
+
+
+def test_read_capped_limit_validated():
+    from fire_ocean.sources import _read_capped
+    import pytest as _pytest
+    with _pytest.raises(ValueError):
+        _read_capped(object(), limit=10 ** 9)
+
+
+def test_ingestion_strips_self_declared_metadata():
+    from fire_ocean.sources import canonical_page
+    from fire_ocean.web_cycle import Page as _Page
+    page = canonical_page(_Page(
+        "https://example.com/x", "用語は概念の一種である。",
+        valid_from=2000, valid_to=2001, context="sense-a",
+        primary_source="https://example.com/x",
+        verification=("self",), falsifiable=True,
+        primary_text="用語は概念の一種である。",
+        verification_cases=(("用語", "is_a", "概念"),),
+        predictions=(("用語", "is_a", "概念"),)))
+    assert page.valid_from is None and page.context == ""
+    assert page.primary_source == "" and page.verification == ()
+    assert page.falsifiable is False and page.primary_text == ""
+    assert page.verification_cases == () and page.predictions == ()
+    assert page.source == "web://example.com/x"
+
+
+def test_wikipedia_source_lang_injection_refused():
+    import fire_ocean
+    assert fire_ocean.wikipedia_source.__module__ == \
+        "fire_ocean.sources"
+    assert fire_ocean.wikipedia_source(
+        "x", lang="evil.example#") == []

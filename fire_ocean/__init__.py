@@ -21,13 +21,15 @@ from .sources import (DuckDuckGoSource, GoogleCSESource, LocalCorpusSource,
                       WiktionarySource, available_sources, bulk_ingest,
                       canonical_source_identity, clean_text,
                       default_browser_source, fetch_url_text,
-                      validate_public_url)
+                      validate_public_url, wikipedia_source)
 from .generalization import (GeneralizationResult,
                              format_generalization,
                              run_generalization)
 from .prose_extract import (ProseClaim, extract_prose,
                             extract_prose_claims, score_extraction)
 from .extraction import ProseKnowledgeCycle, extract_combined
+from .real_prose import (REAL_PROSE_CASES, REAL_PROSE_HELDOUT,
+                         score_real_prose)
 from .autonomy import (Partition, Schema, SelfImprovingAgent,
                        TransferResult, assign_entity,
                        block_determinism, discover_partition,
@@ -51,7 +53,7 @@ from .web_cycle import (ClaimAxes, ClaimEvidence, KnowledgeCycle,
                         Page, cluster_sources,
                         extract_triples,
                         seed_graph, simulated_web_source,
-                        text_similarity, wikipedia_source)
+                        text_similarity)
 
 __all__ = [
     "AdversarialResult", "format_adversarial", "run_adversarial",
@@ -70,6 +72,7 @@ __all__ = [
     "run_generalization", "ProseClaim", "extract_prose",
     "extract_prose_claims", "score_extraction",
     "ProseKnowledgeCycle", "extract_combined",
+    "REAL_PROSE_CASES", "REAL_PROSE_HELDOUT", "score_real_prose",
     "Partition", "Schema", "SelfImprovingAgent", "TransferResult",
     "assign_entity", "block_determinism", "discover_partition",
     "entity_similarity", "execute_plan", "extract_schema",
