@@ -1170,6 +1170,23 @@ cached in `security/build/`).
   no block structure to discover, and noisy targets mostly
   fail the schema gate.  Real-world generality is unmeasured.
 
+## Ultra Cinematic Pipeline
+
+`fire_ocean/cinematic.py` operationalises **Ultra Cinematic** —
+multiple knowledge, concepts and hypotheses integrating in a
+single moment into an abnormally dense semantic representation —
+as a five-stage pipeline (observation -> relational activation ->
+cinematic convergence -> Ultra Cinematic State -> generation).
+Convergence is measured (simultaneity, integration, density,
+coherence; novelty only, so it must be a moment), with
+activation-only and shuffled-cluster controls separating mere
+simultaneous activation from integration. Measured honestly:
+Ultra steps are dense integration moments and integration carries
+hypothesis quality (shuffling clusters: precision 1.000 -> 0.156),
+but there is no precision advantage over ordinary steps, and on
+the ring family Ultra states occur at precision 0.000 —
+convergence is not correctness. See `docs/ultra-cinematic.md`.
+
 ## License
 
 GPL-3.0. The reservoir core is adapted from the author's

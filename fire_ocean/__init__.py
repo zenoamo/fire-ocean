@@ -62,6 +62,9 @@ from .web_cycle import (ClaimAxes, ClaimEvidence, KnowledgeCycle,
 from .aegis import (AegisBridge, AegisError, AegisUnavailable,
                     DecisionAttestation, SealedLog,
                     build_attestation, verify_attestation)
+from .cinematic import (CinematicExperiment, CinematicMetrics,
+                        CinematicState, UltraCinematicPipeline,
+                        format_cinematic, run_cinematic_experiment)
 
 __all__ = [
     "ContinualLearner", "LearningCycleReport", "DiscoveryCandidate",
@@ -109,4 +112,7 @@ __all__ = [
     "AegisBridge", "AegisError", "AegisUnavailable",
     "DecisionAttestation", "SealedLog",
     "build_attestation", "verify_attestation",
+    "CinematicExperiment", "CinematicMetrics", "CinematicState",
+    "UltraCinematicPipeline", "format_cinematic",
+    "run_cinematic_experiment",
 ]
