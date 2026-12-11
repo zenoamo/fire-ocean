@@ -40,13 +40,14 @@ def test_memory_rejects_corrupt_database(tmp_path):
 def test_memory_concurrent_writes_are_not_lost(tmp_path):
     memory_path = tmp_path / "memory.sqlite3"
 
+    memory = EpisodicMemory(memory_path)
+
     def write(index):
-        EpisodicMemory(memory_path).append(f"episode {index}", source="thread-test")
+        memory.append(f"episode {index}", source="thread-test")
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(write, range(40)))
 
-    memory = EpisodicMemory(memory_path)
     assert len(memory.episodes()) == 40
     assert memory.integrity_check()
 
