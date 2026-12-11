@@ -13,8 +13,22 @@ Koi's spec, implemented as one closed loop:
    relation questions posed by held-out context sentences from the
    graph alone.
 6. If verification / consistency checking finds a contradiction or
-   misrecognition, correct the knowledge structure (remove the
-   weaker-supported offending triple) and log the correction.
+   misrecognition, correct the knowledge structure and log it.
+   Support is *effective* support: sources that look correlated
+   (same origin, or near-duplicate text) are clustered and count
+   once, so corroboration has to be independent to add weight.
+   Conflict resolution is order-independent: a strictly stronger
+   effective support wins, and equally supported rivals are both
+   marked ``contested`` and withdrawn (the system abstains instead
+   of letting arrival order pick a winner).  Two refinements keep
+   abstention from destroying real knowledge: claims whose
+   validity periods do not overlap coexist (temporal reasoning --
+   ``answer(..., at=t)`` picks the claim valid at ``t``; recency
+   alone never wins an overlapping conflict), and rival ``is_a``
+   claims anchored in disjoint contexts are retained as distinct
+   senses of a polysemous term (``answer(..., context=c)`` picks
+   the sense for ``c``; without a context the candidates are
+   enumerated instead of one being forced).
 
 Honest scope: the default source is a small built-in *simulated* web
 corpus, deterministic and offline, so tests and the demo reproduce
@@ -50,10 +64,26 @@ FUNCTIONAL_RELATIONS = frozenset({"is_a"})
 
 @dataclass(frozen=True)
 class Page:
-    """One fetched page/snippet: where it came from and what it says."""
+    """One fetched page/snippet: where it came from and what it says.
+
+    ``valid_from`` / ``valid_to`` optionally bound the period the
+    page's claims are about (numeric time, e.g. a year; ``None``
+    means unbounded on that side).  ``context`` optionally names
+    the domain/sense the page speaks in.  Both are metadata the
+    source supplies; the cycle does not infer dates or senses
+    from prose (a stated limit).
+    """
 
     source: str
     text: str
+    valid_from: float | None = None
+    valid_to: float | None = None
+    context: str = ""
+
+    def __post_init__(self) -> None:
+        if (self.valid_from is not None and self.valid_to is not None
+                and self.valid_from > self.valid_to):
+            raise ValueError("valid_from must not exceed valid_to")
 
 
 # A source maps a term to pages about it.  Plain strings are accepted
@@ -197,6 +227,103 @@ _STOPWORDS = frozenset({
 
 
 # ---------------------------------------------------------------------------
+# Source independence: correlated sources count once
+# ---------------------------------------------------------------------------
+#
+# Two pages corroborating the same triple are treated as one piece
+# of evidence when they look correlated by either signal:
+#
+# - same origin: same registrable host (``a.example.com`` and
+#   ``b.example.com`` share ``example.com``), same directory for
+#   local-file sources, or the same bare source label; or
+# - near-duplicate text: character 4-gram Jaccard similarity at or
+#   above ``NEAR_DUPLICATE_THRESHOLD`` (syndicated / copy-pasted /
+#   lightly edited copies of one text, wherever they are hosted).
+#
+# Deliberately *not* used: words in the URL or text that label a
+# page as trustworthy or as poison.  Claimed confidence and
+# authoritative tone carry no weight.  The limits are equally
+# plain: independently hosted, genuinely paraphrased misinformation
+# is not detected as correlated, and same-origin pages that really
+# are independent reporting are discounted anyway.
+
+NEAR_DUPLICATE_THRESHOLD = 0.75
+
+
+def _origin(source: str) -> str:
+    """Coarse origin of a source string, for correlation clustering."""
+    parsed = urllib.parse.urlparse(source)
+    if parsed.netloc:
+        host = parsed.netloc.rsplit("@", 1)[-1].split(":")[0].lower()
+        labels = [label for label in host.split(".") if label]
+        # Registrable-domain approximation: last two labels.  This
+        # mis-groups public suffixes such as co.jp (stated limit).
+        domain = ".".join(labels[-2:]) if len(labels) > 2 else host
+        return f"{parsed.scheme}://{domain}" if parsed.scheme else domain
+    if "/" in source:  # local path: the containing directory
+        return source.rsplit("/", 1)[0] or "/"
+    return source
+
+
+def _shingles(text: str) -> frozenset[str]:
+    normalized = re.sub(r"[^\w]", "", text.lower(), flags=re.UNICODE)
+    if len(normalized) < 4:
+        return frozenset({normalized}) if normalized else frozenset()
+    return frozenset(normalized[i:i + 4]
+                     for i in range(len(normalized) - 3))
+
+
+def text_similarity(text_a: str, text_b: str) -> float:
+    """Character 4-gram Jaccard similarity of two texts (0..1)."""
+    shingles_a, shingles_b = _shingles(text_a), _shingles(text_b)
+    if not shingles_a or not shingles_b:
+        return 0.0
+    return (len(shingles_a & shingles_b)
+            / len(shingles_a | shingles_b))
+
+
+def _near_duplicate(text_a: str, text_b: str,
+                    threshold: float = NEAR_DUPLICATE_THRESHOLD) -> bool:
+    return text_similarity(text_a, text_b) >= threshold
+
+
+def cluster_sources(
+        evidence: Sequence[tuple[str, str]],
+        threshold: float = NEAR_DUPLICATE_THRESHOLD
+        ) -> tuple[tuple[str, ...], ...]:
+    """Group (source, text) evidence into correlated-source clusters.
+
+    Deterministic and input-order independent: clusters and their
+    members are returned sorted.  Each cluster is one unit of
+    effective support, however many pages it contains.  The
+    similarity ``threshold`` is a parameter so experiments can
+    measure what lowering it would cost (see the collusion
+    resistance experiment); production adjudication always uses
+    ``NEAR_DUPLICATE_THRESHOLD``.
+    """
+    items = sorted(set(evidence))
+    parent = list(range(len(items)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i, (source_a, text_a) in enumerate(items):
+        for j in range(i + 1, len(items)):
+            source_b, text_b = items[j]
+            if (_origin(source_a) == _origin(source_b)
+                    or _near_duplicate(text_a, text_b, threshold)):
+                parent[find(j)] = find(i)
+    groups: dict[int, list[str]] = defaultdict(list)
+    for i, (source, _text) in enumerate(items):
+        groups[find(i)].append(source)
+    return tuple(sorted(tuple(sorted(members))
+                          for members in groups.values()))
+
+
+# ---------------------------------------------------------------------------
 # Reports
 # ---------------------------------------------------------------------------
 
@@ -207,18 +334,77 @@ class Provenance:
 
     triple: Triple
     sources: list[str] = field(default_factory=list)
+    # (source, page text) per distinct source: the raw evidence the
+    # independence clustering runs on.  Human teaching records an
+    # empty text.
+    evidence: list[tuple[str, str]] = field(default_factory=list)
     # Who found/taught this: "agent", "human", or both (Browser).
     contributors: list[str] = field(default_factory=list)
-    status: str = "active"  # active | removed
+    status: str = "active"  # active | removed | contested
+    # Validity periods asserted by the evidence pages, one entry
+    # per distinct source: (valid_from, valid_to), None = unbounded.
+    validity: list[tuple[float | None, float | None]] = field(
+        default_factory=list)
+    # Sense contexts this claim is anchored in: explicit page
+    # context metadata plus related_to objects co-mentioned on the
+    # evidence pages.  Empty means unanchored/general.
+    contexts: list[str] = field(default_factory=list)
+
+    @property
+    def context_set(self) -> frozenset[str]:
+        return frozenset(self.contexts)
+
+    def valid_at(self, at: float) -> bool:
+        """True if any evidence period covers time ``at``.
+
+        No recorded period (e.g. human teaching without dates)
+        counts as valid at all times.
+        """
+        if not self.validity:
+            return True
+        return any((start is None or start <= at)
+                   and (end is None or at <= end)
+                   for start, end in self.validity)
+
+    def validity_overlaps(self, other: "Provenance") -> bool:
+        """True if the two claims' validity periods intersect.
+
+        A claim with no recorded period is unbounded and overlaps
+        everything, so undated claims keep the old behavior.
+        """
+        mine = self.validity or [(None, None)]
+        theirs = other.validity or [(None, None)]
+        for start_a, end_a in mine:
+            for start_b, end_b in theirs:
+                low = max(start_a if start_a is not None else float("-inf"),
+                          start_b if start_b is not None else float("-inf"))
+                high = min(end_a if end_a is not None else float("inf"),
+                           end_b if end_b is not None else float("inf"))
+                if low <= high:
+                    return True
+        return False
 
     @property
     def support(self) -> int:
+        """Raw distinct-source count (before independence discount)."""
         return len(self.sources)
 
     @property
+    def source_clusters(self) -> tuple[tuple[str, ...], ...]:
+        """Correlated-source clusters among this triple's evidence."""
+        evidence = self.evidence or [(s, "") for s in self.sources]
+        return cluster_sources(evidence)
+
+    @property
+    def effective_support(self) -> float:
+        """Independent-evidence count: one per correlated cluster."""
+        return float(len(self.source_clusters))
+
+    @property
     def confidence(self) -> float:
-        # Each independent page is weak evidence; support saturates.
-        return 1.0 - 0.2 ** self.support if self.support else 0.0
+        # Each independent cluster is weak evidence; support saturates.
+        effective = self.effective_support
+        return 1.0 - 0.2 ** effective if effective else 0.0
 
 
 @dataclass(frozen=True)
@@ -258,8 +444,11 @@ class VerificationReport:
 @dataclass(frozen=True)
 class Correction:
     removed: Triple
+    # The rival triple.  For outcome="removed" it stays in the
+    # graph; for outcome="contested" it is withdrawn too (abstain).
     kept: Triple
     reason: str
+    outcome: str = "removed"  # removed | contested
 
 
 @dataclass
@@ -334,7 +523,16 @@ class KnowledgeCycle:
         self._log("lookup", f"{term}: fetched {len(pages)} page(s)")
         known_before = self.graph.entities
         for page in pages:
-            for triple in extract_triples(page.text):
+            page_triples = extract_triples(page.text)
+            # Sense anchor for this page's claims about the term:
+            # explicit context metadata, plus related concepts the
+            # page co-mentions (related_to objects).  Attributes
+            # like used_for do not anchor a sense.
+            page_contexts = {page.context} if page.context else set()
+            page_contexts |= {t.obj for t in page_triples
+                              if t.subject == term
+                              and t.relation == "related_to"}
+            for triple in page_triples:
                 if triple.subject != term:
                     continue  # only learn about the queried term
                 key = (triple.subject, triple.relation, triple.obj)
@@ -357,6 +555,12 @@ class KnowledgeCycle:
                            if triple.obj in known_before else ""))
                 if page.source not in prov.sources:
                     prov.sources.append(page.source)
+                    prov.evidence.append((page.source, page.text))
+                    prov.validity.append(
+                        (page.valid_from, page.valid_to))
+                    for context in sorted(page_contexts):
+                        if context not in prov.contexts:
+                            prov.contexts.append(context)
                 if found_by not in prov.contributors:
                     prov.contributors.append(found_by)
                 # Refresh the graph copy with support-based confidence.
@@ -370,11 +574,15 @@ class KnowledgeCycle:
 
     # -- human teaching / correction (Fire Ocean Browser) ----------------
     def teach(self, subject: str, relation: str, obj: str,
-              who: str = "human") -> Triple:
+              who: str = "human",
+              valid_from: float | None = None,
+              valid_to: float | None = None,
+              context: str = "") -> Triple:
         """A human (or the agent) directly teaches a triple.
 
         Recorded with high-confidence provenance: in contradiction
-        correction it outranks web-found triples.
+        correction it outranks web-found triples.  Optional
+        validity period / sense context work as on ``Page``.
         """
         triple = Triple(subject, relation, obj)
         key = (subject, relation, obj)
@@ -385,6 +593,10 @@ class KnowledgeCycle:
             self.provenance[key] = prov
         if who not in prov.sources:
             prov.sources.append(who)
+            prov.evidence.append((who, ""))
+            prov.validity.append((valid_from, valid_to))
+        if context and context not in prov.contexts:
+            prov.contexts.append(context)
         if who not in prov.contributors:
             prov.contributors.append(who)
         prov.status = "active"
@@ -444,15 +656,64 @@ class KnowledgeCycle:
                   f"{len(report.checks)})")
         return report
 
+    def answer(self, subject: str, relation: str,
+               at: float | None = None,
+               context: str | None = None) -> tuple[str, ...]:
+        """Believed objects, sorted; empty means abstain.
+
+        Contested triples are withdrawn from the graph, so an
+        unresolved equal-support conflict answers ``()`` rather
+        than whichever claim arrived first.  ``at`` restricts to
+        claims whose validity period covers that time (undated
+        claims count as always valid), so past and current answers
+        can differ.  ``context`` restricts to claims anchored in
+        that sense context (unanchored/general claims, e.g.
+        human-taught, apply in every context); without a context,
+        multiple retained senses are enumerated, not forced into
+        a single answer.
+        """
+        objects = []
+        for obj in sorted(set(self.graph.objects(subject, relation))):
+            prov = self.provenance.get((subject, relation, obj))
+            if at is not None and prov is not None \
+                    and not prov.valid_at(at):
+                continue
+            if context is not None and prov is not None \
+                    and prov.contexts \
+                    and context not in prov.context_set:
+                continue
+            objects.append(obj)
+        return tuple(objects)
+
+    def sense_candidates(
+            self, subject: str, relation: str = "is_a"
+            ) -> tuple[tuple[str, tuple[str, ...],
+                             tuple[tuple[float | None,
+                                         float | None], ...], str],
+                       ...]:
+        """Retained sense candidates with contexts and validity.
+
+        One entry per provenance-tracked claim (including withdrawn
+        ones, with their status), sorted by object: the relation
+        model keeps multiple senses instead of one ``is_a``.
+        """
+        entries = []
+        for (subj, rel, obj), prov in sorted(self.provenance.items()):
+            if subj == subject and rel == relation:
+                entries.append((obj, tuple(sorted(prov.contexts)),
+                                tuple(prov.validity), prov.status))
+        return tuple(entries)
+
     # -- 6. correct contradictions --------------------------------------
-    def _support(self, triple: Triple) -> int:
+    def _support(self, triple: Triple) -> float:
+        """Effective (independence-discounted) support of a triple."""
         prov = self.provenance.get(
             (triple.subject, triple.relation, triple.obj))
         # Human-taught/confirmed and pre-existing triples outrank
         # anything the agent found on the web.
         if prov is None or "human" in prov.contributors:
-            return 10 ** 6
-        return prov.support
+            return float(10 ** 6)
+        return prov.effective_support
 
     def _is_ancestor(self, maybe_ancestor: str, concept: str) -> bool:
         seen, stack = set(), [concept]
@@ -470,60 +731,126 @@ class KnowledgeCycle:
     def correct_contradictions(self) -> list[Correction]:
         """Resolve functional-relation conflicts and ``is_a`` cycles.
 
-        The weaker-supported triple is removed from the graph (its
-        provenance is kept, marked removed, for audit); ties keep the
-        pre-existing / earlier triple.  Every correction is logged.
+        Order-independent adjudication on a snapshot of the graph:
+
+        - effective support (correlated sources clustered, see
+          ``cluster_sources``) decides; a strictly stronger rival
+          wins and the weaker triple is removed;
+        - equally supported rivals are *both* withdrawn and marked
+          ``contested`` -- the system abstains rather than letting
+          arrival order (or alphabetical order) pick a winner;
+        - human-taught and pre-existing triples outrank web triples
+          (two such triples in conflict abstain like any other tie);
+        - ancestor-related ``is_a`` objects legitimately coexist;
+        - rivals whose validity periods do not overlap coexist
+          (temporal succession, not contradiction) -- recency by
+          itself never wins an *overlapping* conflict;
+        - rivals anchored in disjoint sense contexts coexist as
+          distinct senses of a polysemous term (both must be
+          anchored; an unanchored rival is adjudicated normally).
+
+        Provenance is kept for every withdrawn triple, and every
+        decision is audit-logged in sorted order, so permuting the
+        input pages changes neither the final graph, the answers,
+        the correction list, nor the correction log entries.
         """
         corrections: list[Correction] = []
         changed = True
         while changed:
             changed = False
-            conflicts: list[tuple[Triple, Triple, str]] = []
-            for relation in FUNCTIONAL_RELATIONS:
+            # Snapshot decisions: key -> (outcome, rival, reason).
+            # "removed" (beaten by a stronger rival) outranks
+            # "contested" (tied with a rival) for the same triple.
+            decisions: dict[tuple[str, str, str],
+                            tuple[str, Triple, str]] = {}
+
+            def decide(triple: Triple, outcome: str, rival: Triple,
+                       reason: str) -> None:
+                key = (triple.subject, triple.relation, triple.obj)
+                existing = decisions.get(key)
+                if existing is None or (existing[0] == "contested"
+                                        and outcome == "removed"):
+                    decisions[key] = (outcome, rival, reason)
+
+            triples = sorted(self._all_triples(),
+                             key=lambda t: (t.subject, t.relation, t.obj))
+            for relation in sorted(FUNCTIONAL_RELATIONS):
                 by_subject: dict[str, list[Triple]] = defaultdict(list)
-                for triple in self._all_triples():
+                for triple in triples:
                     if triple.relation == relation:
                         by_subject[triple.subject].append(triple)
-                for subject, triples in by_subject.items():
-                    for i, a in enumerate(triples):
-                        for b in triples[i + 1:]:
-                            if (a.obj != b.obj
-                                    and not self._is_ancestor(a.obj, b.obj)
-                                    and not self._is_ancestor(b.obj, a.obj)):
-                                conflicts.append((
-                                    a, b,
-                                    f"{subject} has two {relation} "
-                                    f"objects: {a.obj} vs {b.obj}"))
-            for triple in self._all_triples():
+                for subject in sorted(by_subject):
+                    group = by_subject[subject]  # already obj-sorted
+                    for i, a in enumerate(group):
+                        for b in group[i + 1:]:
+                            if (a.obj == b.obj
+                                    or self._is_ancestor(a.obj, b.obj)
+                                    or self._is_ancestor(b.obj, a.obj)):
+                                continue
+                            prov_a = self.provenance.get(
+                                (a.subject, a.relation, a.obj))
+                            prov_b = self.provenance.get(
+                                (b.subject, b.relation, b.obj))
+                            if prov_a is not None and prov_b is not None:
+                                # Temporal succession: validity
+                                # periods that never overlap are
+                                # not a contradiction.
+                                if not prov_a.validity_overlaps(prov_b):
+                                    continue
+                                # Distinct senses: both anchored,
+                                # in disjoint contexts.
+                                if (prov_a.contexts and prov_b.contexts
+                                        and prov_a.context_set.isdisjoint(
+                                            prov_b.context_set)):
+                                    continue
+                            reason = (f"{subject} has two {relation} "
+                                      f"objects: {a.obj} vs {b.obj}")
+                            support_a = self._support(a)
+                            support_b = self._support(b)
+                            if support_a > support_b:
+                                decide(b, "removed", a, reason)
+                            elif support_b > support_a:
+                                decide(a, "removed", b, reason)
+                            else:
+                                decide(a, "contested", b, reason)
+                                decide(b, "contested", a, reason)
+            for triple in triples:
                 if (triple.relation == "is_a"
-                        and self._is_ancestor(triple.subject, triple.obj)
-                        and triple.subject != triple.obj):
-                    conflicts.append((
-                        triple, triple,
-                        f"is_a cycle through {triple.subject}"))
-            for a, b, reason in conflicts:
-                if a == b:
-                    removed, kept = a, a
-                elif self._support(a) >= self._support(b):
-                    kept, removed = a, b
-                else:
-                    kept, removed = b, a
-                key = (removed.subject, removed.relation, removed.obj)
+                        and triple.subject != triple.obj
+                        and self._is_ancestor(triple.subject, triple.obj)):
+                    decide(triple, "removed", triple,
+                           f"is_a cycle through {triple.subject}")
+            by_key = {(t.subject, t.relation, t.obj): t for t in triples}
+            for key in sorted(decisions):
                 if key not in self.graph:
                     continue
+                outcome, rival, reason = decisions[key]
+                removed = by_key[key]
                 self.graph.remove(*key)
                 prov = self.provenance.get(key)
                 if prov is not None:
-                    prov.status = "removed"
-                correction = Correction(removed, kept, reason)
-                corrections.append(correction)
+                    prov.status = outcome
+                corrections.append(
+                    Correction(removed, rival, reason, outcome))
                 changed = True
-                self._log(
-                    "correct",
-                    f"removed {removed.subject} -[{removed.relation}]-> "
-                    f"{removed.obj} (support {self._support(removed)}); "
-                    f"kept {kept.obj} (support {self._support(kept)}); "
-                    f"{reason}")
+                if outcome == "contested":
+                    detail = (
+                        f"contested {removed.subject} "
+                        f"-[{removed.relation}]-> {removed.obj} removed "
+                        f"from graph (effective support "
+                        f"{self._support(removed):g}); rival {rival.obj} "
+                        f"(effective support {self._support(rival):g}); "
+                        f"abstaining, no winner by arrival order; "
+                        f"{reason}")
+                else:
+                    detail = (
+                        f"removed {removed.subject} "
+                        f"-[{removed.relation}]-> {removed.obj} "
+                        f"(effective support "
+                        f"{self._support(removed):g}); kept {rival.obj} "
+                        f"(effective support {self._support(rival):g}); "
+                        f"{reason}")
+                self._log("correct", detail)
         if not corrections:
             self._log("correct", "no contradictions found")
         return corrections

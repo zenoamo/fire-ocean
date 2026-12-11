@@ -32,12 +32,14 @@ def test_observational_counts_with_fake_source():
     assert observation.terms_with_pages == 2
     assert observation.pages_fetched == 4
     assert observation.triples_added == 4
-    # is_a single-valued: one of each pair flagged and removed.
-    assert observation.contradictions_flagged == 2
-    assert observation.triples_surviving == 2
+    # is_a single-valued at equal effective support: both claims
+    # of each pair are withdrawn as contested (abstention), so
+    # every added triple is flagged and none survives.
+    assert observation.contradictions_flagged == 4
+    assert observation.triples_surviving == 0
     assert observation.source_breakdown_added == {
         "example.org": 2, "other.example.net": 2}
-    assert sum(observation.source_breakdown_surviving.values()) == 2
+    assert sum(observation.source_breakdown_surviving.values()) == 0
 
 
 def test_no_verdict_or_accuracy_fields():

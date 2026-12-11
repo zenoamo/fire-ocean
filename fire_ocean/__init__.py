@@ -20,9 +20,10 @@ from .sources import (DuckDuckGoSource, GoogleCSESource, LocalCorpusSource,
                       MultiSource, WikidataSource, WikipediaSource,
                       WiktionarySource, available_sources, bulk_ingest,
                       clean_text, default_browser_source, fetch_url_text)
-from .web_cycle import (KnowledgeCycle, Page, extract_triples,
+from .web_cycle import (KnowledgeCycle, Page, cluster_sources,
+                        extract_triples,
                         seed_graph, simulated_web_source,
-                        wikipedia_source)
+                        text_similarity, wikipedia_source)
 
 __all__ = [
     "AdversarialResult", "format_adversarial", "run_adversarial",
@@ -34,10 +35,10 @@ __all__ = [
     "MultiSource", "WikidataSource", "WikipediaSource",
     "WiktionarySource", "available_sources", "bulk_ingest",
     "clean_text", "default_browser_source", "fetch_url_text", "FireOcean", "FireOceanAgent",
-    "Explanation", "HashEmbedder", "KnowledgeCycle", "Page",
+    "Explanation", "HashEmbedder", "KnowledgeCycle", "Page", "cluster_sources",
     "RLSReadout", "RelationalWorld",
     "evolve", "extract_triples", "seed_graph", "simulated_web_source",
-    "wikipedia_source",
+    "text_similarity", "wikipedia_source",
     "RelationGraph", "ReversibleChaosReservoir", "RidgeReadout",
     "Triple", "kmeans", "purity_score", "uncertainty_entropy",
     "uncertainty_margin",

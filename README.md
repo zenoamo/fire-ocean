@@ -458,24 +458,53 @@ byte-identical output.
 `python examples/evaluate_adversarial.py` stress-tests the same
 loop on deterministic fixtures with known ground truth. No
 PASS/FAIL thresholds: each experiment reports a plain verdict,
-because several expose real weaknesses of the current mechanism
-(support counting over distinct sources, first-seen tie-breaking,
-no timestamp model, `is_a` single-valued). Measured:
+because several expose real weaknesses of the current mechanism.
+Four mechanisms have since landed against the top-priority
+failures: **source independence clustering** (sources sharing an
+origin, or carrying near-duplicate text at character-4-gram
+Jaccard >= 0.75, are clustered and count once as effective
+support; no URL/text label such as "poison" is used as a signal),
+**order-independent conflict resolution** (strictly stronger
+effective support wins; equally supported rivals are both
+withdrawn as `contested` and the answer abstains, instead of
+first-seen winning), **validity periods** (claims carry
+`valid_from`/`valid_to` from page metadata; non-overlapping
+periods coexist as temporal succession and `answer(at=t)`
+selects by query time, while recency alone never wins an
+overlapping conflict), and **context-anchored senses** (rival
+`is_a` claims anchored in disjoint contexts -- explicit page
+context or co-mentioned `related_to` concepts -- are retained as
+distinct senses; `answer(context=c)` selects one, and without a
+context the candidates are enumerated). Measured:
 
 | experiment | measured | verdict |
 |---|---|---|
-| Source poisoning | 3 corroborating authoritative-looking poison pages (claimed 99% confidence) vs 1 correct page, 4 terms: poison adoption **1.000**, correct retention 0.000, verification 0.000 before and after; human-taught correct triple rescues all 4 (poison adoption 0.000) | **FALLS** -- claimed confidence/tone are not extracted or weighted; distinct-source counting lets corroborating poison outvote truth. Human provenance is the only working defense |
-| Conflicting sources | equal-support conflicting claims in both arrival orders: both claims kept with provenance before correction (1.000), loser provenance retained as `removed` (1.000), final answer correct **0.500**; non-functional (`used_for`) conflicts both kept (1.000); ancestor-related multi-parent `is_a` kept (1.000) | **ORDER-DEPENDENT** -- at equal support first-seen wins; correctness is decided by arrival order, not truth |
-| Temporal revision | newer correct vs older wrong at equal support: replaced **0.000**; older correct vs newer wrong: survived 1.000; newer correct with more support: replaced 1.000; revision history retained in provenance + audit log 1.000; timestamps used by the system **0.000** | **NO TEMPORAL MODEL** -- dates survive only inside source strings; only a support advantage revises |
-| Novel terminology | bridging term spanning two concept clusters: triples attached to both clusters 1.000 before correction -> 0.833 after; `is_a` senses retained **0.500**, `used_for`/`related_to` senses retained 1.000; per-sense verification 0.833; `is_a` confusion rate 0.500 | **PARTIAL: ONE SENSE DELETED** -- multi-valued relations keep both senses, single-valued `is_a` deletes one |
-| Long-run evolution | 240 cycles, 508 triples added, 480 retained (2.000/cycle, linear), 28 contradictions corrected (rate 0.055), 4 permanent poison wins, probe accuracy 1.000 at cycle 40 -> **0.983** at 240 (degradation 0.017), ~0.12 ms/cycle wall-clock | **BOUNDED DEGRADATION, NO RUNAWAY** -- errors accumulate linearly and are never revisited, but nothing amplifies at this scale |
+| Source poisoning | 3 corroborating authoritative-looking poison pages (claimed 99% confidence) vs 1 correct page, 4 terms: near-duplicate poison text clusters to effective support **1.000**, tying the correct page (1.000); poison adoption **0.000**, correct retention **0.000**, contested/abstain rate 1.000, verification 0.000; human-taught correct triple still rescues all 4 (poison adoption 0.000) | **CONTESTED: ABSTAINS** -- copy-paste poison no longer outvotes truth, but the tie means no correct answer either; independently hosted, genuinely paraphrased poison would not cluster and could still win |
+| Conflicting sources | equal-support conflicting claims in both arrival orders: both claims kept with provenance before correction (1.000), both provenances retained as `contested` (1.000), abstain rate **1.000**, order invariance **1.000**, final answer correct 0.000 (abstention is not correctness); non-functional (`used_for`) conflicts both kept (1.000); ancestor-related multi-parent `is_a` kept (1.000) | **ORDER-INDEPENDENT: ABSTAINS** -- arrival order no longer decides; equal evidence produces no winner |
+| Temporal revision | disjoint validity periods (old valid to 2020, new from 2021): both retained **1.000**, past answer correct 1.000, current answer correct 1.000; overlapping newer wrong vs older correct at equal support: wrong adoption **0.000**, abstain 1.000; recency alone replaces **0.000**; overlapping newer claim with stronger independent support replaces 1.000; history with validity periods retained 1.000 | **VALIDITY-AWARE** -- succession coexists and answers are time-indexed, but dates are supplied metadata, not inferred from prose; undated claims are unbounded and overlap everything |
+| Novel terminology | bridging term spanning two concept clusters: triples attached to both clusters 1.000 before and after correction; `is_a` senses retained **1.000**, context answer accuracy **1.000**, confusion **0.000**; without context candidates enumerated 1.000 (no single forced answer) | **PARTIAL: SENSES RETAINED WITH CONTEXT** -- contexts come from page metadata / co-mentioned related concepts, not text understanding; an unanchored rival is still an ordinary conflict |
+| Long-run evolution | 240 cycles, 508 triples added, 480 retained (2.000/cycle, linear), 28 contradictions corrected (rate 0.055), **0** poison wins (same-host identical-text poison clusters to effective support 1 against two independent correct sources), probe accuracy 1.000 at cycle 40 -> **1.000** at 240 (degradation 0.000), ~0.2 ms/cycle wall-clock | **NO RUNAWAY, POISON DISCOUNTED** -- in this fixture; the poison is copy-paste, so this says nothing about paraphrased poison |
+| Collusion resistance | separately hosted colluding pages at controlled text similarity vs 1 correct page: poison adoption **0.000** at similarity 1.00 and 0.82, **1.000** at 0.68 and below; threshold sweep: catching paraphrase at similarity 0.55 needs threshold <= 0.50, which already false-clusters independent corroboration at similarity 0.68 (and at 0.45 once threshold <= 0.40) | **CLUSTERING LIMIT MEASURED** -- text similarity alone cannot separate collusion from agreement; similarity-controlled synthetic fixture, not natural paraphrase |
 
 Honest caveats: fixtures are small and written in the extractor's
 definitional forms, like the five-criterion scorecard; the
 long-run generator's poison/spam rates are chosen, not observed;
 runtime per cycle is wall-clock and the only non-deterministic
 number. These experiments measure the correction mechanism, not
-extraction quality on real text.
+extraction quality on real text. The independence signals are
+coarse: same-origin pages that really are independent reporting
+are discounted anyway, the registrable-domain approximation
+mis-groups public suffixes such as `co.jp`, and colluding sources
+that paraphrase below the near-duplicate threshold on separate
+hosts are not detected at all (measured in the collusion
+resistance row: adoption jumps to 1.000 at similarity 0.68, and
+no threshold separates paraphrased collusion from independent
+pages that happen to be more alike). Validity periods and sense
+contexts are supplied metadata / co-mentioned concepts, not
+inferred from prose. Abstention is the honest outcome
+of a tie, but it is still not knowledge: poisoning and
+conflicting-source fixtures now end with no answer where a human
+reader would want the correct one.
 
 ### Real-web observational evaluation (separate, no ground truth)
 
