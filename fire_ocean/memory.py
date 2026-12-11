@@ -136,10 +136,12 @@ class EpisodicMemory:
     def append(self, text: str, *, source: str, tags: Iterable[str] = ()) -> Episode:
         self._validate_text(text, field="text", maximum=_MAX_TEXT)
         self._validate_text(source, field="source", maximum=_MAX_SOURCE)
-        clean_tags = tuple(dict.fromkeys(
-            tag.strip() for tag in tags
-            if isinstance(tag, str) and tag.strip()
-        ))
+        if isinstance(tags, (str, bytes)):
+            raise TypeError("tags must be an iterable of strings, not a string")
+        raw_tags = tuple(tags)
+        if any(not isinstance(tag, str) for tag in raw_tags):
+            raise TypeError("every tag must be a string")
+        clean_tags = tuple(dict.fromkeys(tag.strip() for tag in raw_tags if tag.strip()))
         if len(clean_tags) > _MAX_TAGS or any(len(tag) > 128 for tag in clean_tags):
             raise ValueError("tags exceed the configured limits")
 
@@ -166,7 +168,7 @@ class EpisodicMemory:
         return episode
 
     def episodes(self, *, limit: int | None = None) -> list[Episode]:
-        if limit is not None and (not isinstance(limit, int) or limit < 1):
+        if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):
             raise ValueError("limit must be a positive integer or None")
         sql = (
             "SELECT episode_id, observed_at, source, text, tags_json "
@@ -195,7 +197,7 @@ class EpisodicMemory:
     def search(self, query: str, *, limit: int = 20) -> list[Episode]:
         if not isinstance(query, str):
             raise TypeError("query must be a string")
-        if not isinstance(limit, int) or limit < 1:
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
             raise ValueError("limit must be a positive integer")
         needle = query.casefold().strip()
         if not needle:
