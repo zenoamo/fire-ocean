@@ -39,8 +39,11 @@ import argparse
 import hashlib
 import os
 import re
+import secrets
 import sys
 import tarfile
+import time
+import urllib.parse
 import urllib.request
 
 import numpy as np
@@ -57,43 +60,115 @@ CHUNK = 200
 ENSEMBLE_W = 0.1
 
 
+MAX_CORPUS_BYTES = 512 * 1024 * 1024
+MAX_TAR_MEMBERS = 20_000
+MAX_DOCS = 20_000
+MAX_TOTAL_TEXT_BYTES = 256 * 1024 * 1024
+
+
+class _SameHostRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Only follow redirects that stay on the corpus host over TLS.
+
+    A compromised/misconfigured endpoint must not bounce the
+    download to an internal address or a different origin whose
+    tarball would then be parsed as trusted corpus data.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urllib.parse.urlparse(newurl)
+        if parsed.scheme != "https" \
+                or parsed.hostname != "www.rondhuit.com":
+            raise ValueError(f"refusing corpus redirect to {newurl!r}")
+        return super().redirect_request(
+            req, fp, code, msg, headers, newurl)
+
+
 def corpus_path() -> str:
     cache = os.environ.get(
         "FIRE_OCEAN_CACHE",
         os.path.join(os.path.expanduser("~"), ".cache", "fire-ocean"))
-    os.makedirs(cache, exist_ok=True)
+    os.makedirs(cache, exist_ok=True, mode=0o700)
     path = os.path.join(cache, "ldcc-20140209.tar.gz")
+    if os.path.islink(path):
+        raise ValueError("corpus cache path is a symlink; refusing")
+    if os.path.exists(path) and os.path.getsize(path) > MAX_CORPUS_BYTES:
+        raise ValueError("cached corpus exceeds size cap")
     if not os.path.exists(path):
         print(f"downloading corpus to {path} ...")
-        # Stream with a hard size cap instead of urlretrieve's
-        # unbounded download (CWE-400).
-        limit = 512 * 1024 * 1024
+        # Stream with a hard size + total-time cap instead of
+        # urlretrieve's unbounded download (CWE-400), to an
+        # unpredictable O_EXCL temp file so a planted symlink at
+        # a predictable .part path cannot redirect the write.
+        part = os.path.join(
+            cache, f".ldcc-{secrets.token_hex(8)}.part")
         total = 0
-        with urllib.request.urlopen(CORPUS_URL, timeout=60) as resp, \
-                open(path + ".part", "wb") as out:
-            while chunk := resp.read(1024 * 1024):
-                total += len(chunk)
-                if total > limit:
-                    raise ValueError("corpus download exceeds size cap")
-                out.write(chunk)
-        os.replace(path + ".part", path)
+        deadline = time.monotonic() + 600
+        opener = urllib.request.build_opener(_SameHostRedirectHandler)
+        fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                     0o600)
+        try:
+            with opener.open(CORPUS_URL, timeout=60) as resp, \
+                    os.fdopen(fd, "wb") as out:
+                if urllib.parse.urlparse(resp.geturl()).hostname \
+                        != "www.rondhuit.com":
+                    raise ValueError("corpus download left its host")
+                while chunk := resp.read(1024 * 1024):
+                    if time.monotonic() > deadline:
+                        raise ValueError(
+                            "corpus download exceeded time budget")
+                    total += len(chunk)
+                    if total > MAX_CORPUS_BYTES:
+                        raise ValueError(
+                            "corpus download exceeds size cap")
+                    out.write(chunk)
+            os.replace(part, path)
+        except BaseException:
+            try:
+                os.unlink(part)
+            except OSError:
+                pass
+            raise
     return path
 
 
 def load_docs(path: str) -> list[tuple[str, str]]:
     """(category, body) pairs; body skips URL/date/title header lines."""
     docs = []
+    total_text = 0
+    # The tarball is downloaded data: treat it as hostile.
+    # Nothing is extracted to disk (no path traversal surface),
+    # and member count / per-article / total decompressed size
+    # are all capped so a gzip/tar bomb cannot exhaust memory.
     with tarfile.open(path) as tf:
-        for member in tf.getmembers():
+        members = tf.getmembers()
+        if len(members) > MAX_TAR_MEMBERS:
+            raise ValueError("corpus archive has too many members")
+        for member in members:
             parts = member.name.split("/")
-            if (len(parts) == 3 and parts[2].endswith(".txt")
+            if not (len(parts) == 3 and parts[2].endswith(".txt")
                     and parts[2] != "LICENSE.txt"):
-                if member.size > 4_000_000:
-                    continue  # cap per-article reads (CWE-400)
-                text = tf.extractfile(member).read(4_000_000).decode(
-                    "utf-8", errors="ignore")
-                lines = text.splitlines()
-                docs.append((parts[1], "\n".join(lines[2:])))
+                continue
+            # Only plain files with sane category names; links,
+            # devices, and traversal-ish names are skipped.
+            if not member.isfile() or member.issym() \
+                    or member.islnk() or ".." in parts \
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",
+                                        parts[1]):
+                continue
+            if member.size > 4_000_000:
+                continue  # cap per-article reads (CWE-400)
+            total_text += member.size
+            if total_text > MAX_TOTAL_TEXT_BYTES \
+                    or len(docs) >= MAX_DOCS:
+                raise ValueError("corpus archive decompresses "
+                                 "beyond the size cap")
+            handle = tf.extractfile(member)
+            if handle is None:
+                continue
+            text = handle.read(4_000_001).decode(
+                "utf-8", errors="ignore")
+            lines = text.splitlines()
+            docs.append((parts[1], "\n".join(lines[2:])))
     return docs
 
 

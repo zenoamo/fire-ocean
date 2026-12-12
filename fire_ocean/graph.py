@@ -9,8 +9,16 @@ scores rank candidates; they are not reverse probabilities and
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict, deque
 from dataclasses import dataclass
+
+from .sanitize import has_dangerous_chars
+
+# Identity fields come from untrusted extraction/UI input; cap
+# them so one hostile page cannot plant megabyte-sized entities
+# that every later render/sort has to carry.
+MAX_TRIPLE_FIELD_CHARS = 2000
 
 
 @dataclass(frozen=True)
@@ -22,10 +30,25 @@ class Triple:
     confidence: float = 1.0
 
     def __post_init__(self) -> None:
-        if not (self.subject.strip() and self.relation.strip()
-                and self.obj.strip()):
-            raise ValueError("triple fields must be non-empty")
-        if not 0.0 <= self.confidence <= 1.0:
+        for name, value in (("subject", self.subject),
+                            ("relation", self.relation),
+                            ("obj", self.obj)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError("triple fields must be non-empty")
+            if len(value) > MAX_TRIPLE_FIELD_CHARS:
+                raise ValueError(
+                    f"triple {name} exceeds "
+                    f"{MAX_TRIPLE_FIELD_CHARS} characters")
+            # Control/bidi/zero-width characters in an identity
+            # field are terminal-escape / visual-spoofing /
+            # lookalike-entity attacks, never legitimate names.
+            if has_dangerous_chars(value) or "\n" in value \
+                    or "\t" in value:
+                raise ValueError(
+                    f"triple {name} contains control or "
+                    "bidirectional/zero-width characters")
+        if not math.isfinite(self.confidence) \
+                or not 0.0 <= self.confidence <= 1.0:
             raise ValueError("confidence must be between 0.0 and 1.0")
 
 

@@ -1,6 +1,11 @@
 """Fire Ocean: RCS relation graph over a reversible reservoir substrate."""
 
 from .cycle import FireOceanAgent, RelationalWorld
+from .continual import ContinualLearner, LearningCycleReport
+from .discovery import DiscoveryCandidate, DiscoveryQueue
+from .learning_eval import EvaluationReport, compare_predictions
+from .memory import Episode, EpisodicMemory, MemoryCorruptionError
+from .metacognition import EvidenceAssessment, assess_evidence
 from .dialogue import DialogueAgent
 from .encoding import HashEmbedder
 from .evolve import AgentConfig, evolve
@@ -19,7 +24,7 @@ from .realweb import (RealWebObservation, format_realweb_observation,
 from .sources import (DuckDuckGoSource, GoogleCSESource, LocalCorpusSource,
                       MultiSource, WikidataSource, WikipediaSource,
                       WiktionarySource, available_sources, bulk_ingest,
-                      canonical_source_identity, clean_text,
+                      canonical_source_identity, clean_text, safe_source_url,
                       default_browser_source, fetch_url_text,
                       validate_public_url, wikipedia_source)
 from .generalization import (GeneralizationResult,
@@ -60,8 +65,18 @@ from .web_cycle import (ClaimAxes, ClaimEvidence, KnowledgeCycle,
                         extract_triples,
                         seed_graph, simulated_web_source,
                         text_similarity)
+from .aegis import (AegisBridge, AegisError, AegisUnavailable,
+                    DecisionAttestation, SealedLog,
+                    build_attestation, verify_attestation)
+from .cinematic import (CinematicExperiment, CinematicMetrics,
+                        CinematicState, UltraCinematicPipeline,
+                        format_cinematic, run_cinematic_experiment)
 
 __all__ = [
+    "ContinualLearner", "LearningCycleReport", "DiscoveryCandidate",
+    "DiscoveryQueue", "EvaluationReport", "compare_predictions",
+    "Episode", "EpisodicMemory", "MemoryCorruptionError",
+    "EvidenceAssessment", "assess_evidence",
     "AdversarialResult", "format_adversarial", "run_adversarial",
     "RealWebObservation", "format_realweb_observation",
     "run_realweb_observation",
@@ -70,7 +85,7 @@ __all__ = [
     "DuckDuckGoSource", "GoogleCSESource", "LocalCorpusSource",
     "MultiSource", "WikidataSource", "WikipediaSource",
     "WiktionarySource", "available_sources", "bulk_ingest",
-    "canonical_source_identity", "clean_text",
+    "canonical_source_identity", "clean_text", "safe_source_url",
     "default_browser_source", "fetch_url_text",
     "validate_public_url", "FireOcean", "FireOceanAgent",
     "ClaimAxes", "ClaimEvidence", "Explanation", "HashEmbedder",
@@ -104,4 +119,10 @@ __all__ = [
     "RelationGraph", "ReversibleChaosReservoir", "RidgeReadout",
     "Triple", "kmeans", "purity_score", "uncertainty_entropy",
     "uncertainty_margin",
+    "AegisBridge", "AegisError", "AegisUnavailable",
+    "DecisionAttestation", "SealedLog",
+    "build_attestation", "verify_attestation",
+    "CinematicExperiment", "CinematicMetrics", "CinematicState",
+    "UltraCinematicPipeline", "format_cinematic",
+    "run_cinematic_experiment",
 ]

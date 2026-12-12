@@ -98,29 +98,49 @@ def render() -> bytes:
     return page.encode("utf-8")
 
 
+# Defense in depth on top of html.escape everywhere: even if a
+# future template bug let markup through, CSP forbids scripts,
+# framing, and form posts to anywhere but this origin.
+CSP = ("default-src 'none'; style-src 'unsafe-inline'; "
+       "form-action 'self'; base-uri 'none'; "
+       "frame-ancestors 'none'")
+
+
 class Handler(BaseHTTPRequestHandler):
     # Bound slow-loris style stalls on the single-threaded server.
     timeout = 30
+    # Do not advertise Python/http.server versions.
+    server_version = "FireOceanBrowser"
+    sys_version = ""
+
+    def _security_headers(self):
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
     def _reject(self, status: int, message: str):
         body = message.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
+        self._security_headers()
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
         if not host_allowed(self.headers.get("Host")):
             return self._reject(403, "forbidden host")
+        # Only the root page exists; do not hand the CSRF token
+        # out on arbitrary paths.
+        if self.path.split("?", 1)[0] != "/":
+            return self._reject(404, "not found")
         body = render()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Cache-Control", "no-store")
+        self._security_headers()
         self.end_headers()
         self.wfile.write(body)
 
@@ -137,8 +157,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._reject(400, "bad content-length")
         if length < 0 or length > MAX_BODY_BYTES:
             return self._reject(413, "request body too large")
-        form = parse_qs(
-            self.rfile.read(length).decode("utf-8", errors="ignore"))
+        if self.path not in ("/search", "/encounter", "/teach",
+                             "/wrong"):
+            return self._reject(404, "not found")
+        content_type = (self.headers.get("Content-Type") or "")
+        if not content_type.startswith(
+                "application/x-www-form-urlencoded"):
+            return self._reject(415, "unsupported content type")
+        try:
+            form = parse_qs(
+                self.rfile.read(length).decode(
+                    "utf-8", errors="ignore"),
+                max_num_fields=16)
+        except ValueError:
+            return self._reject(400, "too many form fields")
         get = lambda k: form.get(k, [""])[0].strip()
         if not csrf_token_valid(CSRF_TOKEN, get("csrf_token")):
             return self._reject(403, "bad csrf token")
@@ -148,6 +180,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._reject(400, "input too large")
         self.send_response(303)
         self.send_header("Location", "/")
+        self._security_headers()
         self.end_headers()
 
     def _dispatch(self, get):
@@ -175,10 +208,14 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     global SESSION
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=8765,
+                        help="loopback port (1024-65535)")
     parser.add_argument("--fixture", action="store_true",
                         help="use simulated corpus (offline demo only)")
     args = parser.parse_args()
+    if not 1024 <= args.port <= 65535:
+        parser.error("--port must be in 1024-65535 "
+                     "(the UI always binds 127.0.0.1 only)")
     if args.fixture:
         SESSION = BrowserSession(
             source=simulated_web_source,

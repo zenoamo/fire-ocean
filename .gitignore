@@ -14,3 +14,23 @@ build/
 oku_lab/reports/*.json
 oku_lab/reports/*.csv
 oku_lab/reports/*.md
+# secrets / credentials: never commit, even by accident
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.p12
+*.der
+id_rsa*
+id_ed25519*
+credentials*
+*secret*
+.aws/
+.gnupg/
+.ssh/
+
+# AegisProof-mini integration: ceremony/proof artifacts are local
+security/build/
+*.zkey
+*.ptau
+*.wtns

@@ -1078,6 +1078,38 @@ evaluation scripts; `tests/` holds the consolidated test files;
 See `CONTRIBUTING.md` for the measurement discipline (fixture
 vs. real world separation, freeze rules, no secrets in repo).
 
+## AegisProof-mini integration (security foundation)
+
+Fire Ocean and
+[AegisProof-mini](https://github.com/zenoamo/AegisProof-mini) stay
+**independent repositories** -- no code is copied across.
+AegisProof-mini is used as an external security foundation
+(Poseidon commitments, Groth16 proving, ML-DSA-87) through a
+JSON bridge (`security/aegis_bridge.mjs`, sibling checkout or
+`$AEGISPROOF_MINI_PATH`) and a plain-JSON attestation bundle as
+the exchange format.  Two integrations, both optional and absent
+from CI (bridge tests skip without node + the sibling checkout):
+
+- **Decision attestation** (`fire_ocean/aegis.py`,
+  `security/circuit/decision.circom`): a Groth16 proof that a
+  rival-claim outcome (winner / tie-abstain / rival) is exactly
+  what the predeclared adjudication rule yields on axes bound,
+  with the evidence-set digest, into a public Poseidon
+  commitment -- evidence and axes stay private.  It proves
+  consistency with the committed values, not that the axes were
+  computed correctly from real evidence; human-taught claims are
+  refused rather than attested as axis decisions.
+- **Sealed audit chain**: audit events + provenance snapshots +
+  decision commitments are SHA-256 hash-chained and the head
+  (with length) is signed with ML-DSA-87, so rewriting,
+  reordering, or truncating history after sealing is detected.
+
+Design, trust boundaries, and what is *not* proved:
+`docs/aegis-integration.md`.  Demo:
+`python examples/aegis_decision_demo.py` (first run compiles the
+circuit and runs a development single-contributor ceremony,
+cached in `security/build/`).
+
 ## Security notes (CodeQL alert disposition, 2026-12-11)
 
 - **SSRF / unbounded reads**: fetching untrusted search-result
@@ -1165,6 +1197,45 @@ vs. real world separation, freeze rules, no secrets in repo).
   by real-server tests); if they remain open after rescan
   they are stale findings against pre-fix code.
 
+- **PC hardening round (2026-12-11)**: hostile-input audit of
+  every parse/store/render path. Real issues found and fixed,
+  each with tests: deeply nested JSON raised `RecursionError`
+  past the `ValueError` handlers (now depth/size-limited
+  `safe_json_loads` everywhere outside the frozen files);
+  control/bidi/zero-width characters in fetched text, triple
+  fields, and UI inputs (terminal-escape injection, visual
+  spoofing, lookalike entities -- stripped or refused, incl.
+  entity-encoded forms after HTML unescape); secret-looking
+  query parameters and userinfo leaking into provenance/audit
+  (stripped; homograph hosts punycoded); the Google CSE API key
+  travelled in the request URL (now an `X-Goog-Api-Key` header,
+  dropped on cross-host/downgrade redirects); predictable cache
+  filenames could be pre-planted symlinks (reads refuse
+  symlinks, writes are atomic O_EXCL + replace at mode 0600 in
+  a 0700 directory, so a planted link is never written
+  through); `LocalCorpusSource` followed symlinks out of the
+  corpus root and crashed on unhashable JSONL titles (both
+  fixed, file/title counts capped); the livedoor tarball had
+  no member/total-decompressed caps and its download followed
+  redirects anywhere (now same-host HTTPS only, size/time
+  capped, tar members/docs/total text capped, links and
+  traversal names skipped, nothing extracted to disk);
+  non-canonical numeric host forms (`2130706433`, `0177.0.0.1`,
+  `127.1`, hex) and whitespace/control/backslash URLs are
+  refused by the SSRF validator (parser differentials); the
+  Browser UI gained a CSP (`default-src 'none'`), form-field
+  and content-type limits, and path allowlists on top of the
+  existing escaping/CSRF/Host/Origin checks. Audited and found
+  clean: no `eval`/`exec`/`subprocess`/`pickle`/XML anywhere,
+  no template engine, API keys only from the environment.
+  Supply chain: dependency ranges bounded in `pyproject.toml`,
+  Dependabot grouped with cooldown, `SECURITY.md` and
+  `docs/pc-security-checklist.md` added; workflow permission
+  tightening is recorded in `docs/ci-hardening-proposal.md`
+  (not yet applied -- the integration cannot push workflow
+  files). Residual: this is still Python running with the
+  user's privileges, not a sandbox.
+
 ## Honest limits
 
 - Prototype only: no language understanding, no learned embeddings,
@@ -1187,6 +1258,23 @@ vs. real world separation, freeze rules, no secrets in repo).
   sparse budgets (~1 observation/entity), the ring family has
   no block structure to discover, and noisy targets mostly
   fail the schema gate.  Real-world generality is unmeasured.
+
+## Ultra Cinematic Pipeline
+
+`fire_ocean/cinematic.py` operationalises **Ultra Cinematic** —
+multiple knowledge, concepts and hypotheses integrating in a
+single moment into an abnormally dense semantic representation —
+as a five-stage pipeline (observation -> relational activation ->
+cinematic convergence -> Ultra Cinematic State -> generation).
+Convergence is measured (simultaneity, integration, density,
+coherence; novelty only, so it must be a moment), with
+activation-only and shuffled-cluster controls separating mere
+simultaneous activation from integration. Measured honestly:
+Ultra steps are dense integration moments and integration carries
+hypothesis quality (shuffling clusters: precision 1.000 -> 0.156),
+but there is no precision advantage over ordinary steps, and on
+the ring family Ultra states occur at precision 0.000 —
+convergence is not correctness. See `docs/ultra-cinematic.md`.
 
 ## License
 
