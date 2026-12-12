@@ -1,0 +1,49 @@
+{
+  "name": "ultra-manager",
+  "version": "0.2.0",
+  "transport": "local",
+  "external_network": false,
+  "heartbeat_timeout_s": 30,
+  "max_queue": 64,
+  "memory_budget_bytes": 33554432,
+  "max_elements": 1000000,
+  "kernel_order": ["reference", "cpp", "avx2", "asm"],
+  "mdo": {
+    "mode": "proposal_only",
+    "apply_changes": false
+  },
+  "runtime": {
+    "require_validation": true
+  },
+  "distributed": {
+    "enabled": false,
+    "transport": "inprocess",
+    "tcp_enabled": false,
+    "allowlist": ["127.0.0.1"],
+    "max_message_bytes": 1048576,
+    "connect_timeout_s": 2,
+    "read_timeout_s": 2,
+    "heartbeat_timeout_s": 5,
+    "max_retries": 1,
+    "task_timeout_s": 5
+  },
+  "adaptive": {
+    "mode": "proposal_only",
+    "allow_controlled_apply": false,
+    "min_repeats": 5,
+    "max_regression_ratio": 1.5,
+    "time_limit_s": 2
+  },
+  "perception": {
+    "enabled": true,
+    "external_models": false,
+    "external_network": false,
+    "max_chars": 100000,
+    "max_bytes": 2000000,
+    "max_nodes": 1000,
+    "max_edges": 2000,
+    "timeout_s": 2.0,
+    "memory_budget_bytes": 8388608,
+    "batch_chars": 8000
+  }
+}

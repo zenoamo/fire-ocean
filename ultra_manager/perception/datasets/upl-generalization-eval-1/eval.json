@@ -1,0 +1,347 @@
+{
+  "dataset_id": "upl-generalization-eval-1",
+  "version": "1",
+  "split": "eval",
+  "source": "hand-authored synthetic Japanese; not a sample of unrestricted text",
+  "annotation_schema_version": "upl-ann-1",
+  "annotation_status": "human_reviewed",
+  "rules_adjusted_on_this_split": false,
+  "cases": [
+    {
+      "id": "gen-unknown-syntax",
+      "text": "都市としての函館を記録する。",
+      "entities": [
+        {
+          "normalized_name": "函館",
+          "entity_type": "place"
+        }
+      ],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "gen-paraphrase",
+      "text": "試料Eについて、温度として21℃が記されている。",
+      "entities": [
+        {
+          "normalized_name": "試料E",
+          "entity_type": "physical_object"
+        }
+      ],
+      "attributes": [
+        {
+          "subject": "試料E",
+          "name": "temperature",
+          "value": 21,
+          "unit": "degree_celsius",
+          "polarity": "positive"
+        }
+      ],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "gen-word-order",
+      "text": "25度が試料Fの温度である。",
+      "entities": [
+        {
+          "normalized_name": "試料F",
+          "entity_type": "physical_object"
+        }
+      ],
+      "attributes": [
+        {
+          "subject": "試料F",
+          "name": "temperature",
+          "value": 25,
+          "unit": "degree_celsius",
+          "polarity": "positive"
+        }
+      ],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "gen-negation",
+      "text": "試料Gの温度は19度ではない。",
+      "entities": [
+        {
+          "normalized_name": "試料G",
+          "entity_type": "physical_object"
+        },
+        {
+          "normalized_name": "19",
+          "entity_type": "number"
+        }
+      ],
+      "attributes": [
+        {
+          "subject": "試料G",
+          "name": "temperature",
+          "value": 19,
+          "unit": "degree_celsius",
+          "polarity": "negative"
+        }
+      ],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "gen-ambiguous",
+      "text": "ジャガーは動物でも自動車でもあり得る。",
+      "expect_uncertainty": "AMBIGUOUS",
+      "entities": [
+        {
+          "normalized_name": "動物",
+          "entity_type": "physical_object"
+        },
+        {
+          "normalized_name": "自動車",
+          "entity_type": "physical_object"
+        }
+      ],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "gen-multi",
+      "text": "レナは仙台に住み、北嶺大学に所属する。",
+      "entities": [
+        {
+          "normalized_name": "レナ",
+          "entity_type": "person"
+        },
+        {
+          "normalized_name": "仙台",
+          "entity_type": "place"
+        },
+        {
+          "normalized_name": "北嶺大学",
+          "entity_type": "organization"
+        }
+      ],
+      "attributes": [],
+      "relations": [
+        {
+          "subject": "レナ",
+          "predicate": "lives_in",
+          "object": "仙台",
+          "polarity": "positive"
+        },
+        {
+          "subject": "レナ",
+          "predicate": "member_of",
+          "object": "北嶺大学",
+          "polarity": "positive"
+        }
+      ],
+      "temporals": []
+    },
+    {
+      "id": "gen-unit-variant",
+      "text": "試料Hの温度は25℃である。",
+      "entities": [
+        {
+          "normalized_name": "試料H",
+          "entity_type": "physical_object"
+        },
+        {
+          "normalized_name": "25",
+          "entity_type": "number"
+        }
+      ],
+      "attributes": [
+        {
+          "subject": "試料H",
+          "name": "temperature",
+          "value": 25,
+          "unit": "degree_celsius",
+          "polarity": "positive"
+        }
+      ],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "gen-absolute-time",
+      "text": "2018-04-02に観測が始まった。",
+      "entities": [
+        {
+          "normalized_name": "2018-04-02",
+          "entity_type": "time"
+        }
+      ],
+      "attributes": [],
+      "relations": [],
+      "temporals": [
+        {
+          "kind": "absolute",
+          "value": "2018-04-02"
+        }
+      ]
+    },
+    {
+      "id": "gen-relative-time",
+      "text": "2018-04-02に観測が始まった。その3日後に終了した。",
+      "entities": [
+        {
+          "normalized_name": "2018-04-02",
+          "entity_type": "time"
+        }
+      ],
+      "attributes": [],
+      "relations": [],
+      "temporals": [
+        {
+          "kind": "absolute",
+          "value": "2018-04-02"
+        },
+        {
+          "kind": "relative",
+          "value": "3 day"
+        }
+      ]
+    },
+    {
+      "id": "gen-missing-time",
+      "text": "開始時刻は未記載である。",
+      "expect_uncertainty": "UNKNOWN",
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "gen-precedence",
+      "text": "点火のあと冷却が起きた。",
+      "expect_hypothesis": "temporal_precedence_only",
+      "expect_causal_claim": false,
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": [
+        {
+          "kind": "precedence",
+          "value": "点火->冷却"
+        }
+      ]
+    },
+    {
+      "id": "gen-no-cause",
+      "text": "点灯のあと消灯が起きた。因果は不明である。",
+      "expect_hypothesis": "not_identified",
+      "expect_causal_claim": false,
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": [
+        {
+          "kind": "precedence",
+          "value": "点灯->消灯"
+        }
+      ]
+    },
+    {
+      "id": "gen-cause-denied",
+      "text": "点火のあと停止が起きた。因果は断定できない。",
+      "expect_hypothesis": "not_identified",
+      "expect_causal_claim": false,
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": [
+        {
+          "kind": "precedence",
+          "value": "点火->停止"
+        }
+      ]
+    },
+    {
+      "id": "gen-unknown-predicate",
+      "text": "レナは仙台を好む。",
+      "expect_unknown_predicate": true,
+      "entities": [
+        {
+          "normalized_name": "レナ",
+          "entity_type": "person"
+        },
+        {
+          "normalized_name": "仙台",
+          "entity_type": "place"
+        }
+      ],
+      "attributes": [],
+      "relations": [
+        {
+          "subject": "レナ",
+          "predicate": "好む",
+          "object": "仙台",
+          "polarity": "positive"
+        }
+      ],
+      "temporals": []
+    },
+    {
+      "id": "gen-unknown-type",
+      "text": "星屑箱は対象である。",
+      "expect_uncertainty": "UNKNOWN",
+      "entities": [
+        {
+          "normalized_name": "星屑箱",
+          "entity_type": "unknown"
+        }
+      ],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "gen-contradiction",
+      "text": "試料Iの温度は10度である。試料Iの温度は70度である。",
+      "expect_conflict": true,
+      "entities": [
+        {
+          "normalized_name": "試料I",
+          "entity_type": "physical_object"
+        },
+        {
+          "normalized_name": "10",
+          "entity_type": "number"
+        },
+        {
+          "normalized_name": "70",
+          "entity_type": "number"
+        }
+      ],
+      "attributes": [
+        {
+          "subject": "試料I",
+          "name": "temperature",
+          "value": 10,
+          "unit": "degree_celsius",
+          "polarity": "positive"
+        },
+        {
+          "subject": "試料I",
+          "name": "temperature",
+          "value": 70,
+          "unit": "degree_celsius",
+          "polarity": "positive"
+        }
+      ],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "gen-incomplete",
+      "text": "試料Jの温度は",
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    }
+  ],
+  "content_hash": "b8b00545c8b49a66f369f2527df4ecb8ecf1d5f0fbc959711aa73234343000fa"
+}

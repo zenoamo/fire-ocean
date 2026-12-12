@@ -1,0 +1,4654 @@
+{
+  "schema_version": 1,
+  "product": "OKU",
+  "product_name": "億 / OKU",
+  "phase": 1,
+  "experiment_id": "oku-20261212T092914576789Z-75403aba8446",
+  "timestamp": "2026-12-12T09:29:14.576844Z",
+  "oku_version": "0.1.0",
+  "git_commit": "baa865a8f7a5dea01fa49c7c43b647ceaa295cf4",
+  "git_dirty": true,
+  "repository_version": "0.1.0",
+  "python_version": "3.14.2",
+  "numpy_version": "2.5.2",
+  "operating_system": "Windows-11-10.0.26200-SP0",
+  "cpu_model": "AMD Ryzen 7 5800X3D 8-Core Processor",
+  "gpu_model": "NVIDIA GeForce RTX 4070",
+  "gpu_compute_used": false,
+  "compute_backend": "numpy",
+  "benchmark_name": "reservoir",
+  "benchmark_configuration": {
+    "profile_name": "reservoir_scale",
+    "profile_path": "oku_lab/config/benchmark_profile.json",
+    "profile_sha256": "48a8cfb906bd9c22a27090e7325c93fed724844384126d5abe49e96b6f8d47ea",
+    "selection": {
+      "coupling": null,
+      "max_nodes": null,
+      "safety_fraction_override": null
+    },
+    "profile": {
+      "benchmark": "reservoir",
+      "description": "Phase 1 scale sweep. Node counts are the OKU specification set. Dense and sparse are separate cases. input_dim 32 and seed 0 match examples/benchmark_scale.py; step counts, repeats, and the dense/sparse split do not, so these rows are not the README scale table. Step counts are a measurement setting recorded here. They do not change the Fire Ocean algorithm. A case whose estimated peak exceeds the memory safety limit is aborted before the reservoir is constructed.",
+      "seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "warmup_runs": 1,
+      "repeats": 1,
+      "steps": 10,
+      "safety_fraction": 0.5,
+      "rss_sample_interval_s": 0.02,
+      "reservoir": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "cases": [
+        {
+          "n_per_block": 64,
+          "coupling": "dense",
+          "steps": 100,
+          "repeats": 5,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 64,
+          "coupling": "sparse",
+          "steps": 100,
+          "repeats": 5,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 256,
+          "coupling": "dense",
+          "steps": 40,
+          "repeats": 3,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 256,
+          "coupling": "sparse",
+          "steps": 40,
+          "repeats": 3,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 1024,
+          "coupling": "dense",
+          "steps": 20,
+          "repeats": 3,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 1024,
+          "coupling": "sparse",
+          "steps": 20,
+          "repeats": 3,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 4096,
+          "coupling": "dense",
+          "steps": 10,
+          "repeats": 1,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 4096,
+          "coupling": "sparse",
+          "steps": 20,
+          "repeats": 3,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 16384,
+          "coupling": "dense",
+          "steps": 5,
+          "repeats": 1,
+          "warmup_runs": 0
+        },
+        {
+          "n_per_block": 16384,
+          "coupling": "sparse",
+          "steps": 10,
+          "repeats": 3,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 32768,
+          "coupling": "dense",
+          "steps": 5,
+          "repeats": 1,
+          "warmup_runs": 0
+        },
+        {
+          "n_per_block": 32768,
+          "coupling": "sparse",
+          "steps": 10,
+          "repeats": 1,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 65536,
+          "coupling": "dense",
+          "steps": 5,
+          "repeats": 1,
+          "warmup_runs": 0
+        },
+        {
+          "n_per_block": 65536,
+          "coupling": "sparse",
+          "steps": 10,
+          "repeats": 1,
+          "warmup_runs": 1
+        },
+        {
+          "n_per_block": 131072,
+          "coupling": "dense",
+          "steps": 5,
+          "repeats": 1,
+          "warmup_runs": 0
+        },
+        {
+          "n_per_block": 131072,
+          "coupling": "sparse",
+          "steps": 10,
+          "repeats": 1,
+          "warmup_runs": 1
+        }
+      ]
+    }
+  },
+  "measured_sources": {
+    "fire_ocean/reservoir.py": {
+      "sha256": "ea84e935df2be142a5d20fecff3b3913b3a5d7caa446994b7189bc7a26da34df",
+      "role": "algorithm under measurement"
+    }
+  },
+  "system": {
+    "oku_version": "0.1.0",
+    "repository_version": "0.1.0",
+    "repository_version_error": null,
+    "python_version": "3.14.2",
+    "python_implementation": "CPython",
+    "numpy_version": "2.5.2",
+    "psutil_version": "7.2.2",
+    "operating_system": "Windows-11-10.0.26200-SP0",
+    "machine": "AMD64",
+    "cpu_model": "AMD Ryzen 7 5800X3D 8-Core Processor",
+    "cpu_physical": 8,
+    "cpu_logical": 16,
+    "ram_total_bytes": 34284908544,
+    "blas_thread_env": {
+      "OMP_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "NUMEXPR_NUM_THREADS": null
+    },
+    "git": {
+      "commit": "baa865a8f7a5dea01fa49c7c43b647ceaa295cf4",
+      "dirty": true,
+      "error": null
+    },
+    "gpu": {
+      "detected": true,
+      "compute_used": false,
+      "name": "NVIDIA GeForce RTX 4070",
+      "memory_total_mib": 12282,
+      "driver_version": "621.01",
+      "devices": [
+        {
+          "name": "NVIDIA GeForce RTX 4070",
+          "memory_total_mib": 12282,
+          "driver_version": "621.01"
+        }
+      ],
+      "error": null,
+      "note": "Detection only. Phase 1 collects no GPU timing."
+    },
+    "notes": "Host inventory collected at the start of the experiment. gpu.compute_used is false: the reservoir runs under NumPy."
+  },
+  "cases": [
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 64,
+      "total_reservoir_nodes": 128,
+      "node_count": 128,
+      "coupling_mode": "dense",
+      "steps": 100,
+      "repeats": 5,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 268937792,
+          "components_bytes": {
+            "dense_qr_matrices": 229376,
+            "step_temporaries": 4096,
+            "input_weights": 32768,
+            "state": 1024,
+            "metadata_vectors": 3072,
+            "inputs": 25600,
+            "feature_matrix": 204800,
+            "tape_worst_case": 1600,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 268937792
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16597143552,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8298571776,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 50147328,
+        "baseline_rss_bytes": 47316992,
+        "rss_delta_bytes": 2830336,
+        "sample_count": 18,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.008014700026251376,
+          "median": 0.008014700026251376,
+          "stdev": null,
+          "minimum": 0.008014700026251376,
+          "maximum": 0.008014700026251376
+        },
+        "values": [
+          0.008014700026251376
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 5,
+        "requested_repeats": 5,
+        "finished_repeats": 5,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.010255199973471463,
+            "reverse_s": 0.028841799939982593,
+            "tape_bits": 5635,
+            "tape_bytes": 705,
+            "exact": true
+          },
+          {
+            "index": 1,
+            "forward_s": 0.009295099996961653,
+            "reverse_s": 0.039694399922154844,
+            "tape_bits": 5635,
+            "tape_bytes": 705,
+            "exact": true
+          },
+          {
+            "index": 2,
+            "forward_s": 0.01077569997869432,
+            "reverse_s": 0.028096200083382428,
+            "tape_bits": 5635,
+            "tape_bytes": 705,
+            "exact": true
+          },
+          {
+            "index": 3,
+            "forward_s": 0.008647400070913136,
+            "reverse_s": 0.027688600006513298,
+            "tape_bits": 5635,
+            "tape_bytes": 705,
+            "exact": true
+          },
+          {
+            "index": 4,
+            "forward_s": 0.009170399978756905,
+            "reverse_s": 0.029206600040197372,
+            "tape_bits": 5635,
+            "tape_bytes": 705,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 5,
+            "mean": 0.009628759999759495,
+            "median": 0.009295099996961653,
+            "stdev": 0.0008649260910923471,
+            "minimum": 0.008647400070913136,
+            "maximum": 0.01077569997869432
+          },
+          "values": [
+            0.010255199973471463,
+            0.009295099996961653,
+            0.01077569997869432,
+            0.008647400070913136,
+            0.009170399978756905
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 0.09628759999759495,
+            "median": 0.09295099996961653,
+            "stdev": 0.008649260910923471,
+            "minimum": 0.08647400070913136,
+            "maximum": 0.1077569997869432
+          },
+          "values": [
+            0.10255199973471463,
+            0.09295099996961653,
+            0.1077569997869432,
+            0.08647400070913136,
+            0.09170399978756905
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 10451.69321193566,
+            "median": 10758.356556969546,
+            "stdev": 921.9698004084441,
+            "minimum": 9280.139591647845,
+            "maximum": 11564.169482150528
+          },
+          "values": [
+            9751.150660999665,
+            10758.356556969546,
+            9280.139591647845,
+            11564.169482150528,
+            10904.649767910725
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 5,
+            "mean": 0.030705519998446108,
+            "median": 0.028841799939982593,
+            "stdev": 0.00506039851289603,
+            "minimum": 0.027688600006513298,
+            "maximum": 0.039694399922154844
+          },
+          "values": [
+            0.028841799939982593,
+            0.039694399922154844,
+            0.028096200083382428,
+            0.027688600006513298,
+            0.029206600040197372
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 0.30705519998446107,
+            "median": 0.28841799939982593,
+            "stdev": 0.0506039851289603,
+            "minimum": 0.276886000065133,
+            "maximum": 0.39694399922154844
+          },
+          "values": [
+            0.28841799939982593,
+            0.39694399922154844,
+            0.2809620008338243,
+            0.276886000065133,
+            0.2920660004019737
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 3316.2231014926774,
+            "median": 3467.189988422767,
+            "stdev": 451.6178771759234,
+            "minimum": 2519.2470523829857,
+            "maximum": 3611.594662658156
+          },
+          "values": [
+            3467.189988422767,
+            2519.2470523829857,
+            3559.2001659735215,
+            3611.594662658156,
+            3423.8836380259554
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 5,
+            "mean": 5635.0,
+            "median": 5635.0,
+            "stdev": 0.0,
+            "minimum": 5635.0,
+            "maximum": 5635.0
+          },
+          "values": [
+            5635,
+            5635,
+            5635,
+            5635,
+            5635
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 5,
+            "mean": 705.0,
+            "median": 705.0,
+            "stdev": 0.0,
+            "minimum": 705.0,
+            "maximum": 705.0
+          },
+          "values": [
+            705,
+            705,
+            705,
+            705,
+            705
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 56.35,
+            "median": 56.35,
+            "stdev": 0.0,
+            "minimum": 56.35,
+            "maximum": 56.35
+          },
+          "values": [
+            56.35,
+            56.35,
+            56.35,
+            56.35,
+            56.35
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 0.440234375,
+            "median": 0.440234375,
+            "stdev": 0.0,
+            "minimum": 0.440234375,
+            "maximum": 0.440234375
+          },
+          "values": [
+            0.440234375,
+            0.440234375,
+            0.440234375,
+            0.440234375,
+            0.440234375
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 0.88046875,
+            "median": 0.88046875,
+            "stdev": 0.0,
+            "minimum": 0.88046875,
+            "maximum": 0.88046875
+          },
+          "values": [
+            0.88046875,
+            0.88046875,
+            0.88046875,
+            0.88046875,
+            0.88046875
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 64,
+      "total_reservoir_nodes": 128,
+      "node_count": 128,
+      "coupling_mode": "sparse",
+      "steps": 100,
+      "repeats": 5,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 268737088,
+          "components_bytes": {
+            "sparse_partners": 8192,
+            "sparse_weights": 8192,
+            "step_temporaries": 16384,
+            "input_weights": 32768,
+            "state": 1024,
+            "metadata_vectors": 3072,
+            "inputs": 25600,
+            "feature_matrix": 204800,
+            "tape_worst_case": 1600,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 268737088
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16589664256,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8294832128,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 50171904,
+        "baseline_rss_bytes": 50130944,
+        "rss_delta_bytes": 40960,
+        "sample_count": 20,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.0002470000181347132,
+          "median": 0.0002470000181347132,
+          "stdev": null,
+          "minimum": 0.0002470000181347132,
+          "maximum": 0.0002470000181347132
+        },
+        "values": [
+          0.0002470000181347132
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 5,
+        "requested_repeats": 5,
+        "finished_repeats": 5,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.00977570004761219,
+            "reverse_s": 0.029591100057587028,
+            "tape_bits": 5625,
+            "tape_bytes": 704,
+            "exact": true
+          },
+          {
+            "index": 1,
+            "forward_s": 0.010131499962881207,
+            "reverse_s": 0.028662099968641996,
+            "tape_bits": 5625,
+            "tape_bytes": 704,
+            "exact": true
+          },
+          {
+            "index": 2,
+            "forward_s": 0.00978879991453141,
+            "reverse_s": 0.02886040008161217,
+            "tape_bits": 5625,
+            "tape_bytes": 704,
+            "exact": true
+          },
+          {
+            "index": 3,
+            "forward_s": 0.010189800057560205,
+            "reverse_s": 0.02871660003438592,
+            "tape_bits": 5625,
+            "tape_bytes": 704,
+            "exact": true
+          },
+          {
+            "index": 4,
+            "forward_s": 0.009797199978493154,
+            "reverse_s": 0.028650099993683398,
+            "tape_bits": 5625,
+            "tape_bytes": 704,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 5,
+            "mean": 0.009936599992215633,
+            "median": 0.009797199978493154,
+            "stdev": 0.00020570749294727833,
+            "minimum": 0.00977570004761219,
+            "maximum": 0.010189800057560205
+          },
+          "values": [
+            0.00977570004761219,
+            0.010131499962881207,
+            0.00978879991453141,
+            0.010189800057560205,
+            0.009797199978493154
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 0.09936599992215633,
+            "median": 0.09797199978493154,
+            "stdev": 0.0020570749294727833,
+            "minimum": 0.0977570004761219,
+            "maximum": 0.10189800057560205
+          },
+          "values": [
+            0.0977570004761219,
+            0.10131499962881207,
+            0.0978879991453141,
+            0.10189800057560205,
+            0.09797199978493154
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 10067.22866259109,
+            "median": 10206.99794017886,
+            "stdev": 206.7529953508271,
+            "minimum": 9813.735248495494,
+            "maximum": 10229.44643482857
+          },
+          "values": [
+            10229.44643482857,
+            9870.20681699355,
+            10215.756872458967,
+            9813.735248495494,
+            10206.99794017886
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 5,
+            "mean": 0.0288960600271821,
+            "median": 0.02871660003438592,
+            "stdev": 0.0003974266635709378,
+            "minimum": 0.028650099993683398,
+            "maximum": 0.029591100057587028
+          },
+          "values": [
+            0.029591100057587028,
+            0.028662099968641996,
+            0.02886040008161217,
+            0.02871660003438592,
+            0.028650099993683398
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 0.288960600271821,
+            "median": 0.2871660003438592,
+            "stdev": 0.003974266635709378,
+            "minimum": 0.286500999936834,
+            "maximum": 0.2959110005758703
+          },
+          "values": [
+            0.2959110005758703,
+            0.28662099968641996,
+            0.2886040008161217,
+            0.2871660003438592,
+            0.286500999936834
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 3461.194681327664,
+            "median": 3482.3063970058324,
+            "stdev": 46.8310085397255,
+            "minimum": 3379.394473520441,
+            "maximum": 3490.3892140707153
+          },
+          "values": [
+            3379.394473520441,
+            3488.9278911665865,
+            3464.9554308747443,
+            3482.3063970058324,
+            3490.3892140707153
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 5,
+            "mean": 5625.0,
+            "median": 5625.0,
+            "stdev": 0.0,
+            "minimum": 5625.0,
+            "maximum": 5625.0
+          },
+          "values": [
+            5625,
+            5625,
+            5625,
+            5625,
+            5625
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 5,
+            "mean": 704.0,
+            "median": 704.0,
+            "stdev": 0.0,
+            "minimum": 704.0,
+            "maximum": 704.0
+          },
+          "values": [
+            704,
+            704,
+            704,
+            704,
+            704
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 56.25,
+            "median": 56.25,
+            "stdev": 0.0,
+            "minimum": 56.25,
+            "maximum": 56.25
+          },
+          "values": [
+            56.25,
+            56.25,
+            56.25,
+            56.25,
+            56.25
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 0.439453125,
+            "median": 0.439453125,
+            "stdev": 0.0,
+            "minimum": 0.439453125,
+            "maximum": 0.439453125
+          },
+          "values": [
+            0.439453125,
+            0.439453125,
+            0.439453125,
+            0.439453125,
+            0.439453125
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 5,
+            "mean": 0.87890625,
+            "median": 0.87890625,
+            "stdev": 0.0,
+            "minimum": 0.87890625,
+            "maximum": 0.87890625
+          },
+          "values": [
+            0.87890625,
+            0.87890625,
+            0.87890625,
+            0.87890625,
+            0.87890625
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 256,
+      "total_reservoir_nodes": 512,
+      "node_count": 512,
+      "coupling_mode": "dense",
+      "steps": 40,
+      "repeats": 3,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 272609792,
+          "components_bytes": {
+            "dense_qr_matrices": 3670016,
+            "step_temporaries": 16384,
+            "input_weights": 131072,
+            "state": 4096,
+            "metadata_vectors": 12288,
+            "inputs": 10240,
+            "feature_matrix": 327680,
+            "tape_worst_case": 2560,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 272609792
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16567443456,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8283721728,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 52830208,
+        "baseline_rss_bytes": 50151424,
+        "rss_delta_bytes": 2678784,
+        "sample_count": 12,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.016631799982860684,
+          "median": 0.016631799982860684,
+          "stdev": null,
+          "minimum": 0.016631799982860684,
+          "maximum": 0.016631799982860684
+        },
+        "values": [
+          0.016631799982860684
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 3,
+        "requested_repeats": 3,
+        "finished_repeats": 3,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true,
+          true,
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.005658100009895861,
+            "reverse_s": 0.014136899961158633,
+            "tape_bits": 9016,
+            "tape_bytes": 1127,
+            "exact": true
+          },
+          {
+            "index": 1,
+            "forward_s": 0.006206899997778237,
+            "reverse_s": 0.014344600029289722,
+            "tape_bits": 9016,
+            "tape_bytes": 1127,
+            "exact": true
+          },
+          {
+            "index": 2,
+            "forward_s": 0.005237000063061714,
+            "reverse_s": 0.021100400015711784,
+            "tape_bits": 9016,
+            "tape_bytes": 1127,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.005700666690245271,
+            "median": 0.005658100009895861,
+            "stdev": 0.0004863490645079472,
+            "minimum": 0.005237000063061714,
+            "maximum": 0.006206899997778237
+          },
+          "values": [
+            0.005658100009895861,
+            0.006206899997778237,
+            0.005237000063061714
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.14251666725613177,
+            "median": 0.14145250024739653,
+            "stdev": 0.01215872661269868,
+            "minimum": 0.13092500157654285,
+            "maximum": 0.15517249994445592
+          },
+          "values": [
+            0.14145250024739653,
+            0.15517249994445592,
+            0.13092500157654285
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 7050.637464416781,
+            "median": 7069.5109542145065,
+            "stdev": 596.9836502194113,
+            "minimum": 6444.440866506311,
+            "maximum": 7637.960572529523
+          },
+          "values": [
+            7069.5109542145065,
+            6444.440866506311,
+            7637.960572529523
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.01652730000205338,
+            "median": 0.014344600029289722,
+            "stdev": 0.003961782128129624,
+            "minimum": 0.014136899961158633,
+            "maximum": 0.021100400015711784
+          },
+          "values": [
+            0.014136899961158633,
+            0.014344600029289722,
+            0.021100400015711784
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.4131825000513345,
+            "median": 0.35861500073224306,
+            "stdev": 0.09904455320324058,
+            "minimum": 0.35342249902896583,
+            "maximum": 0.5275100003927946
+          },
+          "values": [
+            0.35342249902896583,
+            0.35861500073224306,
+            0.5275100003927946
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 2504.5596922948994,
+            "median": 2788.5057734844777,
+            "stdev": 527.6868684370022,
+            "minimum": 1895.698658329472,
+            "maximum": 2829.4746450707485
+          },
+          "values": [
+            2829.4746450707485,
+            2788.5057734844777,
+            1895.698658329472
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 9016.0,
+            "median": 9016.0,
+            "stdev": 0.0,
+            "minimum": 9016.0,
+            "maximum": 9016.0
+          },
+          "values": [
+            9016,
+            9016,
+            9016
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 1127.0,
+            "median": 1127.0,
+            "stdev": 0.0,
+            "minimum": 1127.0,
+            "maximum": 1127.0
+          },
+          "values": [
+            1127,
+            1127,
+            1127
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 225.4,
+            "median": 225.4,
+            "stdev": 0.0,
+            "minimum": 225.4,
+            "maximum": 225.4
+          },
+          "values": [
+            225.4,
+            225.4,
+            225.4
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.440234375,
+            "median": 0.440234375,
+            "stdev": 0.0,
+            "minimum": 0.440234375,
+            "maximum": 0.440234375
+          },
+          "values": [
+            0.440234375,
+            0.440234375,
+            0.440234375
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.88046875,
+            "median": 0.88046875,
+            "stdev": 0.0,
+            "minimum": 0.88046875,
+            "maximum": 0.88046875
+          },
+          "values": [
+            0.88046875,
+            0.88046875,
+            0.88046875
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 256,
+      "total_reservoir_nodes": 512,
+      "node_count": 512,
+      "coupling_mode": "sparse",
+      "steps": 40,
+      "repeats": 3,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 269054464,
+          "components_bytes": {
+            "sparse_partners": 32768,
+            "sparse_weights": 32768,
+            "step_temporaries": 65536,
+            "input_weights": 131072,
+            "state": 4096,
+            "metadata_vectors": 12288,
+            "inputs": 10240,
+            "feature_matrix": 327680,
+            "tape_worst_case": 2560,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 269054464
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16529952768,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8264976384,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 51867648,
+        "baseline_rss_bytes": 51347456,
+        "rss_delta_bytes": 520192,
+        "sample_count": 12,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.0007717999396845698,
+          "median": 0.0007717999396845698,
+          "stdev": null,
+          "minimum": 0.0007717999396845698,
+          "maximum": 0.0007717999396845698
+        },
+        "values": [
+          0.0007717999396845698
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 3,
+        "requested_repeats": 3,
+        "finished_repeats": 3,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true,
+          true,
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.006649099988862872,
+            "reverse_s": 0.01570970006287098,
+            "tape_bits": 8927,
+            "tape_bytes": 1116,
+            "exact": true
+          },
+          {
+            "index": 1,
+            "forward_s": 0.005951400031335652,
+            "reverse_s": 0.014256600057706237,
+            "tape_bits": 8927,
+            "tape_bytes": 1116,
+            "exact": true
+          },
+          {
+            "index": 2,
+            "forward_s": 0.005777799990028143,
+            "reverse_s": 0.021571099990978837,
+            "tape_bits": 8927,
+            "tape_bytes": 1116,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.006126100003408889,
+            "median": 0.005951400031335652,
+            "stdev": 0.00046117348381508467,
+            "minimum": 0.005777799990028143,
+            "maximum": 0.006649099988862872
+          },
+          "values": [
+            0.006649099988862872,
+            0.005951400031335652,
+            0.005777799990028143
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.15315250008522222,
+            "median": 0.1487850007833913,
+            "stdev": 0.011529337095377117,
+            "minimum": 0.14444499975070357,
+            "maximum": 0.1662274997215718
+          },
+          "values": [
+            0.1662274997215718,
+            0.1487850007833913,
+            0.14444499975070357
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 6553.336563516052,
+            "median": 6721.107603150471,
+            "stdev": 476.30099075779503,
+            "minimum": 6015.851779488849,
+            "maximum": 6923.050307908835
+          },
+          "values": [
+            6015.851779488849,
+            6721.107603150471,
+            6923.050307908835
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.017179133370518684,
+            "median": 0.01570970006287098,
+            "stdev": 0.003872325270774599,
+            "minimum": 0.014256600057706237,
+            "maximum": 0.021571099990978837
+          },
+          "values": [
+            0.01570970006287098,
+            0.014256600057706237,
+            0.021571099990978837
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.4294783342629671,
+            "median": 0.3927425015717745,
+            "stdev": 0.09680813176936498,
+            "minimum": 0.3564150014426559,
+            "maximum": 0.5392774997744709
+          },
+          "values": [
+            0.3927425015717745,
+            0.3564150014426559,
+            0.5392774997744709
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 2402.082828463102,
+            "median": 2546.197562010609,
+            "stdev": 491.7928662720711,
+            "minimum": 1854.332881342548,
+            "maximum": 2805.7180420361497
+          },
+          "values": [
+            2546.197562010609,
+            2805.7180420361497,
+            1854.332881342548
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 8927.0,
+            "median": 8927.0,
+            "stdev": 0.0,
+            "minimum": 8927.0,
+            "maximum": 8927.0
+          },
+          "values": [
+            8927,
+            8927,
+            8927
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 1116.0,
+            "median": 1116.0,
+            "stdev": 0.0,
+            "minimum": 1116.0,
+            "maximum": 1116.0
+          },
+          "values": [
+            1116,
+            1116,
+            1116
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 223.17500000000004,
+            "median": 223.175,
+            "stdev": 0.0,
+            "minimum": 223.175,
+            "maximum": 223.175
+          },
+          "values": [
+            223.175,
+            223.175,
+            223.175
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.4358886718750001,
+            "median": 0.435888671875,
+            "stdev": 0.0,
+            "minimum": 0.435888671875,
+            "maximum": 0.435888671875
+          },
+          "values": [
+            0.435888671875,
+            0.435888671875,
+            0.435888671875
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.8717773437500002,
+            "median": 0.87177734375,
+            "stdev": 0.0,
+            "minimum": 0.87177734375,
+            "maximum": 0.87177734375
+          },
+          "values": [
+            0.87177734375,
+            0.87177734375,
+            0.87177734375
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 1024,
+      "total_reservoir_nodes": 2048,
+      "node_count": 2048,
+      "coupling_mode": "dense",
+      "steps": 20,
+      "repeats": 3,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 328476672,
+          "components_bytes": {
+            "dense_qr_matrices": 58720256,
+            "step_temporaries": 65536,
+            "input_weights": 524288,
+            "state": 16384,
+            "metadata_vectors": 49152,
+            "inputs": 5120,
+            "feature_matrix": 655360,
+            "tape_worst_case": 5120,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 328476672
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16526880768,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8263440384,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 94617600,
+        "baseline_rss_bytes": 51843072,
+        "rss_delta_bytes": 42774528,
+        "sample_count": 36,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.7427545000100508,
+          "median": 0.7427545000100508,
+          "stdev": null,
+          "minimum": 0.7427545000100508,
+          "maximum": 0.7427545000100508
+        },
+        "values": [
+          0.7427545000100508
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 3,
+        "requested_repeats": 3,
+        "finished_repeats": 3,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true,
+          true,
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.01070300000719726,
+            "reverse_s": 0.017932599992491305,
+            "tape_bits": 17819,
+            "tape_bytes": 2228,
+            "exact": true
+          },
+          {
+            "index": 1,
+            "forward_s": 0.009817700018174946,
+            "reverse_s": 0.016075899940915406,
+            "tape_bits": 17819,
+            "tape_bytes": 2228,
+            "exact": true
+          },
+          {
+            "index": 2,
+            "forward_s": 0.009183199959807098,
+            "reverse_s": 0.01598929997999221,
+            "tape_bits": 17819,
+            "tape_bytes": 2228,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.009901299995059768,
+            "median": 0.009817700018174946,
+            "stdev": 0.0007633411839493154,
+            "minimum": 0.009183199959807098,
+            "maximum": 0.01070300000719726
+          },
+          "values": [
+            0.01070300000719726,
+            0.009817700018174946,
+            0.009183199959807098
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.4950649997529884,
+            "median": 0.4908850009087473,
+            "stdev": 0.03816705919746577,
+            "minimum": 0.4591599979903549,
+            "maximum": 0.535150000359863
+          },
+          "values": [
+            0.535150000359863,
+            0.4908850009087473,
+            0.4591599979903549
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 2027.8873448079041,
+            "median": 2037.1370038782143,
+            "stdev": 154.83490470459193,
+            "minimum": 1868.6349609035735,
+            "maximum": 2177.8900696419246
+          },
+          "values": [
+            1868.6349609035735,
+            2037.1370038782143,
+            2177.8900696419246
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.016665933304466307,
+            "median": 0.016075899940915406,
+            "stdev": 0.001097819776749416,
+            "minimum": 0.01598929997999221,
+            "maximum": 0.017932599992491305
+          },
+          "values": [
+            0.017932599992491305,
+            0.016075899940915406,
+            0.01598929997999221
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.8332966652233154,
+            "median": 0.8037949970457703,
+            "stdev": 0.054890988837470796,
+            "minimum": 0.7994649989996105,
+            "maximum": 0.8966299996245652
+          },
+          "values": [
+            0.8966299996245652,
+            0.8037949970457703,
+            0.7994649989996105
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 1203.4073514631946,
+            "median": 1244.098313220849,
+            "stdev": 76.38858528568338,
+            "minimum": 1115.2872426962265,
+            "maximum": 1250.836498472508
+          },
+          "values": [
+            1115.2872426962265,
+            1244.098313220849,
+            1250.836498472508
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 17819.0,
+            "median": 17819.0,
+            "stdev": 0.0,
+            "minimum": 17819.0,
+            "maximum": 17819.0
+          },
+          "values": [
+            17819,
+            17819,
+            17819
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 2228.0,
+            "median": 2228.0,
+            "stdev": 0.0,
+            "minimum": 2228.0,
+            "maximum": 2228.0
+          },
+          "values": [
+            2228,
+            2228,
+            2228
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 890.9500000000002,
+            "median": 890.95,
+            "stdev": 0.0,
+            "minimum": 890.95,
+            "maximum": 890.95
+          },
+          "values": [
+            890.95,
+            890.95,
+            890.95
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.4350341796875001,
+            "median": 0.4350341796875,
+            "stdev": 0.0,
+            "minimum": 0.4350341796875,
+            "maximum": 0.4350341796875
+          },
+          "values": [
+            0.4350341796875,
+            0.4350341796875,
+            0.4350341796875
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.8700683593750002,
+            "median": 0.870068359375,
+            "stdev": 0.0,
+            "minimum": 0.870068359375,
+            "maximum": 0.870068359375
+          },
+          "values": [
+            0.870068359375,
+            0.870068359375,
+            0.870068359375
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 1024,
+      "total_reservoir_nodes": 2048,
+      "node_count": 2048,
+      "coupling_mode": "sparse",
+      "steps": 20,
+      "repeats": 3,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 270215168,
+          "components_bytes": {
+            "sparse_partners": 131072,
+            "sparse_weights": 131072,
+            "step_temporaries": 262144,
+            "input_weights": 524288,
+            "state": 16384,
+            "metadata_vectors": 49152,
+            "inputs": 5120,
+            "feature_matrix": 655360,
+            "tape_worst_case": 5120,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 270215168
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16527171584,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8263585792,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 53866496,
+        "baseline_rss_bytes": 52236288,
+        "rss_delta_bytes": 1630208,
+        "sample_count": 11,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.0009594999719411135,
+          "median": 0.0009594999719411135,
+          "stdev": null,
+          "minimum": 0.0009594999719411135,
+          "maximum": 0.0009594999719411135
+        },
+        "values": [
+          0.0009594999719411135
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 3,
+        "requested_repeats": 3,
+        "finished_repeats": 3,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true,
+          true,
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.0054382000816985965,
+            "reverse_s": 0.01229280000552535,
+            "tape_bits": 17870,
+            "tape_bytes": 2234,
+            "exact": true
+          },
+          {
+            "index": 1,
+            "forward_s": 0.00529230001848191,
+            "reverse_s": 0.01211220002733171,
+            "tape_bits": 17870,
+            "tape_bytes": 2234,
+            "exact": true
+          },
+          {
+            "index": 2,
+            "forward_s": 0.005259800003841519,
+            "reverse_s": 0.012147300061769783,
+            "tape_bits": 17870,
+            "tape_bytes": 2234,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.005330100034674008,
+            "median": 0.00529230001848191,
+            "stdev": 9.50172503440558e-05,
+            "minimum": 0.005259800003841519,
+            "maximum": 0.0054382000816985965
+          },
+          "values": [
+            0.0054382000816985965,
+            0.00529230001848191,
+            0.005259800003841519
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.26650500173370045,
+            "median": 0.2646150009240955,
+            "stdev": 0.004750862517202791,
+            "minimum": 0.26299000019207597,
+            "maximum": 0.2719100040849298
+          },
+          "values": [
+            0.2719100040849298,
+            0.2646150009240955,
+            0.26299000019207597
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 3753.062868977504,
+            "median": 3779.0752470864218,
+            "stdev": 66.31295563161025,
+            "minimum": 3677.687414868541,
+            "maximum": 3802.425944977548
+          },
+          "values": [
+            3677.687414868541,
+            3779.0752470864218,
+            3802.425944977548
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.01218410003154228,
+            "median": 0.012147300061769783,
+            "stdev": 9.575889704005805e-05,
+            "minimum": 0.01211220002733171,
+            "maximum": 0.01229280000552535
+          },
+          "values": [
+            0.01229280000552535,
+            0.01211220002733171,
+            0.012147300061769783
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.6092050015771141,
+            "median": 0.6073650030884892,
+            "stdev": 0.004787944852002903,
+            "minimum": 0.6056100013665855,
+            "maximum": 0.6146400002762675
+          },
+          "values": [
+            0.6146400002762675,
+            0.6056100013665855,
+            0.6073650030884892
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 1641.5509070611763,
+            "median": 1646.4564058102412,
+            "stdev": 12.851978389334713,
+            "minimum": 1626.9686313134866,
+            "maximum": 1651.2276840598013
+          },
+          "values": [
+            1626.9686313134866,
+            1651.2276840598013,
+            1646.4564058102412
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 17870.0,
+            "median": 17870.0,
+            "stdev": 0.0,
+            "minimum": 17870.0,
+            "maximum": 17870.0
+          },
+          "values": [
+            17870,
+            17870,
+            17870
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 2234.0,
+            "median": 2234.0,
+            "stdev": 0.0,
+            "minimum": 2234.0,
+            "maximum": 2234.0
+          },
+          "values": [
+            2234,
+            2234,
+            2234
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 893.5,
+            "median": 893.5,
+            "stdev": 0.0,
+            "minimum": 893.5,
+            "maximum": 893.5
+          },
+          "values": [
+            893.5,
+            893.5,
+            893.5
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.436279296875,
+            "median": 0.436279296875,
+            "stdev": 0.0,
+            "minimum": 0.436279296875,
+            "maximum": 0.436279296875
+          },
+          "values": [
+            0.436279296875,
+            0.436279296875,
+            0.436279296875
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.87255859375,
+            "median": 0.87255859375,
+            "stdev": 0.0,
+            "minimum": 0.87255859375,
+            "maximum": 0.87255859375
+          },
+          "values": [
+            0.87255859375,
+            0.87255859375,
+            0.87255859375
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 4096,
+      "total_reservoir_nodes": 8192,
+      "node_count": 8192,
+      "coupling_mode": "dense",
+      "steps": 10,
+      "repeats": 1,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 1211904512,
+          "components_bytes": {
+            "dense_qr_matrices": 939524096,
+            "step_temporaries": 262144,
+            "input_weights": 2097152,
+            "state": 65536,
+            "metadata_vectors": 196608,
+            "inputs": 2560,
+            "feature_matrix": 1310720,
+            "tape_worst_case": 10240,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 1211904512
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16528154624,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8264077312,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 837791744,
+        "baseline_rss_bytes": 52727808,
+        "rss_delta_bytes": 785063936,
+        "sample_count": 289,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 8.682342700078152,
+          "median": 8.682342700078152,
+          "stdev": null,
+          "minimum": 8.682342700078152,
+          "maximum": 8.682342700078152
+        },
+        "values": [
+          8.682342700078152
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 1,
+        "requested_repeats": 1,
+        "finished_repeats": 1,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.08344680001027882,
+            "reverse_s": 0.09369330003391951,
+            "tape_bits": 35679,
+            "tape_bytes": 4460,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 0.08344680001027882,
+            "median": 0.08344680001027882,
+            "stdev": null,
+            "minimum": 0.08344680001027882,
+            "maximum": 0.08344680001027882
+          },
+          "values": [
+            0.08344680001027882
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 8.344680001027882,
+            "median": 8.344680001027882,
+            "stdev": null,
+            "minimum": 8.344680001027882,
+            "maximum": 8.344680001027882
+          },
+          "values": [
+            8.344680001027882
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 119.83683015727648,
+            "median": 119.83683015727648,
+            "stdev": null,
+            "minimum": 119.83683015727648,
+            "maximum": 119.83683015727648
+          },
+          "values": [
+            119.83683015727648
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 0.09369330003391951,
+            "median": 0.09369330003391951,
+            "stdev": null,
+            "minimum": 0.09369330003391951,
+            "maximum": 0.09369330003391951
+          },
+          "values": [
+            0.09369330003391951
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 9.369330003391951,
+            "median": 9.369330003391951,
+            "stdev": null,
+            "minimum": 9.369330003391951,
+            "maximum": 9.369330003391951
+          },
+          "values": [
+            9.369330003391951
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 106.73121766849636,
+            "median": 106.73121766849636,
+            "stdev": null,
+            "minimum": 106.73121766849636,
+            "maximum": 106.73121766849636
+          },
+          "values": [
+            106.73121766849636
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 35679.0,
+            "median": 35679.0,
+            "stdev": null,
+            "minimum": 35679.0,
+            "maximum": 35679.0
+          },
+          "values": [
+            35679
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 4460.0,
+            "median": 4460.0,
+            "stdev": null,
+            "minimum": 4460.0,
+            "maximum": 4460.0
+          },
+          "values": [
+            4460
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 3567.9,
+            "median": 3567.9,
+            "stdev": null,
+            "minimum": 3567.9,
+            "maximum": 3567.9
+          },
+          "values": [
+            3567.9
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 0.43553466796875,
+            "median": 0.43553466796875,
+            "stdev": null,
+            "minimum": 0.43553466796875,
+            "maximum": 0.43553466796875
+          },
+          "values": [
+            0.43553466796875
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 0.8710693359375,
+            "median": 0.8710693359375,
+            "stdev": null,
+            "minimum": 0.8710693359375,
+            "maximum": 0.8710693359375
+          },
+          "values": [
+            0.8710693359375
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 4096,
+      "total_reservoir_nodes": 8192,
+      "node_count": 8192,
+      "coupling_mode": "sparse",
+      "steps": 20,
+      "repeats": 3,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 275538944,
+          "components_bytes": {
+            "sparse_partners": 524288,
+            "sparse_weights": 524288,
+            "step_temporaries": 1048576,
+            "input_weights": 2097152,
+            "state": 65536,
+            "metadata_vectors": 196608,
+            "inputs": 5120,
+            "feature_matrix": 2621440,
+            "tape_worst_case": 20480,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 275538944
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16358088704,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8179044352,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 62836736,
+        "baseline_rss_bytes": 57802752,
+        "rss_delta_bytes": 5033984,
+        "sample_count": 16,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.004957700031809509,
+          "median": 0.004957700031809509,
+          "stdev": null,
+          "minimum": 0.004957700031809509,
+          "maximum": 0.004957700031809509
+        },
+        "values": [
+          0.004957700031809509
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 3,
+        "requested_repeats": 3,
+        "finished_repeats": 3,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true,
+          true,
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.021425200044177473,
+            "reverse_s": 0.042121500009670854,
+            "tape_bits": 71540,
+            "tape_bytes": 8943,
+            "exact": true
+          },
+          {
+            "index": 1,
+            "forward_s": 0.01641929999459535,
+            "reverse_s": 0.03198480000719428,
+            "tape_bits": 71540,
+            "tape_bytes": 8943,
+            "exact": true
+          },
+          {
+            "index": 2,
+            "forward_s": 0.01655820000451058,
+            "reverse_s": 0.03179019992239773,
+            "tape_bits": 71540,
+            "tape_bytes": 8943,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.018134233347761135,
+            "median": 0.01655820000451058,
+            "stdev": 0.002850906812030115,
+            "minimum": 0.01641929999459535,
+            "maximum": 0.021425200044177473
+          },
+          "values": [
+            0.021425200044177473,
+            0.01641929999459535,
+            0.01655820000451058
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.9067116673880568,
+            "median": 0.8279100002255291,
+            "stdev": 0.14254534060150575,
+            "minimum": 0.8209649997297674,
+            "maximum": 1.0712600022088736
+          },
+          "values": [
+            1.0712600022088736,
+            0.8209649997297674,
+            0.8279100002255291
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 1119.8065604239587,
+            "median": 1207.8607574828088,
+            "stdev": 161.44422085173977,
+            "minimum": 933.4801989601592,
+            "maximum": 1218.078724828908
+          },
+          "values": [
+            933.4801989601592,
+            1218.078724828908,
+            1207.8607574828088
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.03529883331308762,
+            "median": 0.03198480000719428,
+            "stdev": 0.005909403771764979,
+            "minimum": 0.03179019992239773,
+            "maximum": 0.042121500009670854
+          },
+          "values": [
+            0.042121500009670854,
+            0.03198480000719428,
+            0.03179019992239773
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 1.764941665654381,
+            "median": 1.599240000359714,
+            "stdev": 0.29547018858824897,
+            "minimum": 1.5895099961198866,
+            "maximum": 2.1060750004835427
+          },
+          "values": [
+            2.1060750004835427,
+            1.599240000359714,
+            1.5895099961198866
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 576.4128716362314,
+            "median": 625.2970159419924,
+            "stdev": 88.00550602735616,
+            "minimum": 474.8168986244107,
+            "maximum": 629.1247003422911
+          },
+          "values": [
+            474.8168986244107,
+            625.2970159419924,
+            629.1247003422911
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 71540.0,
+            "median": 71540.0,
+            "stdev": 0.0,
+            "minimum": 71540.0,
+            "maximum": 71540.0
+          },
+          "values": [
+            71540,
+            71540,
+            71540
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 8943.0,
+            "median": 8943.0,
+            "stdev": 0.0,
+            "minimum": 8943.0,
+            "maximum": 8943.0
+          },
+          "values": [
+            8943,
+            8943,
+            8943
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 3577.0,
+            "median": 3577.0,
+            "stdev": 0.0,
+            "minimum": 3577.0,
+            "maximum": 3577.0
+          },
+          "values": [
+            3577.0,
+            3577.0,
+            3577.0
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.4366455078125,
+            "median": 0.4366455078125,
+            "stdev": 0.0,
+            "minimum": 0.4366455078125,
+            "maximum": 0.4366455078125
+          },
+          "values": [
+            0.4366455078125,
+            0.4366455078125,
+            0.4366455078125
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.873291015625,
+            "median": 0.873291015625,
+            "stdev": 0.0,
+            "minimum": 0.873291015625,
+            "maximum": 0.873291015625
+          },
+          "values": [
+            0.873291015625,
+            0.873291015625,
+            0.873291015625
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 16384,
+      "total_reservoir_nodes": 32768,
+      "node_count": 32768,
+      "coupling_mode": "dense",
+      "steps": 5,
+      "repeats": 1,
+      "warmup_runs": 0,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 15313949952,
+          "components_bytes": {
+            "dense_qr_matrices": 15032385536,
+            "step_temporaries": 1048576,
+            "input_weights": 8388608,
+            "state": 262144,
+            "metadata_vectors": 786432,
+            "inputs": 1280,
+            "feature_matrix": 2621440,
+            "tape_worst_case": 20480,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": false,
+          "reason": "estimated peak 15313949952 bytes exceeds safety limit 8199299072 bytes (floor of 0.5 * 16398598144 bytes available). The peak figure is a capacity model, not a measurement. The case was not started.",
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 15313949952
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16398598144,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8199299072,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "aborted",
+      "started": false,
+      "abort_stage": "preflight",
+      "abort_reason": "estimated peak 15313949952 bytes exceeds safety limit 8199299072 bytes (floor of 0.5 * 16398598144 bytes available). The peak figure is a capacity model, not a measurement. The case was not started.",
+      "error": null,
+      "initialization_time_s": null,
+      "warmup": null,
+      "forward": null,
+      "reverse": null,
+      "entropy_tape": null,
+      "peak_memory": null,
+      "exact_reversal": null,
+      "raw_result": null
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 16384,
+      "total_reservoir_nodes": 32768,
+      "node_count": 32768,
+      "coupling_mode": "sparse",
+      "steps": 10,
+      "repeats": 3,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 291547648,
+          "components_bytes": {
+            "sparse_partners": 2097152,
+            "sparse_weights": 2097152,
+            "step_temporaries": 4194304,
+            "input_weights": 8388608,
+            "state": 262144,
+            "metadata_vectors": 786432,
+            "inputs": 2560,
+            "feature_matrix": 5242880,
+            "tape_worst_case": 40960,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 291547648
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16397033472,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8198516736,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 74727424,
+        "baseline_rss_bytes": 57987072,
+        "rss_delta_bytes": 16740352,
+        "sample_count": 23,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.017348900088109076,
+          "median": 0.017348900088109076,
+          "stdev": null,
+          "minimum": 0.017348900088109076,
+          "maximum": 0.017348900088109076
+        },
+        "values": [
+          0.017348900088109076
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 3,
+        "requested_repeats": 3,
+        "finished_repeats": 3,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true,
+          true,
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.03988360008224845,
+            "reverse_s": 0.0678140000673011,
+            "tape_bits": 142796,
+            "tape_bytes": 17850,
+            "exact": true
+          },
+          {
+            "index": 1,
+            "forward_s": 0.04100470000412315,
+            "reverse_s": 0.06963919999543577,
+            "tape_bits": 142796,
+            "tape_bytes": 17850,
+            "exact": true
+          },
+          {
+            "index": 2,
+            "forward_s": 0.03975989995524287,
+            "reverse_s": 0.0703122999984771,
+            "tape_bits": 142796,
+            "tape_bytes": 17850,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.040216066680538155,
+            "median": 0.03988360008224845,
+            "stdev": 0.000685771331900681,
+            "minimum": 0.03975989995524287,
+            "maximum": 0.04100470000412315
+          },
+          "values": [
+            0.03988360008224845,
+            0.04100470000412315,
+            0.03975989995524287
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 4.021606668053816,
+            "median": 3.988360008224845,
+            "stdev": 0.0685771331900681,
+            "minimum": 3.9759899955242872,
+            "maximum": 4.100470000412315
+          },
+          "values": [
+            3.988360008224845,
+            4.100470000412315,
+            3.9759899955242872
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 248.70459750730242,
+            "median": 250.72962268646455,
+            "stdev": 4.2011465405645225,
+            "minimum": 243.87448265673126,
+            "maximum": 251.5096871787115
+          },
+          "values": [
+            250.72962268646455,
+            243.87448265673126,
+            251.5096871787115
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 0.06925516668707132,
+            "median": 0.06963919999543577,
+            "stdev": 0.001292666555217748,
+            "minimum": 0.0678140000673011,
+            "maximum": 0.0703122999984771
+          },
+          "values": [
+            0.0678140000673011,
+            0.06963919999543577,
+            0.0703122999984771
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 6.925516668707132,
+            "median": 6.963919999543577,
+            "stdev": 0.1292666555217748,
+            "minimum": 6.7814000067301095,
+            "maximum": 7.03122999984771
+          },
+          "values": [
+            6.7814000067301095,
+            6.963919999543577,
+            7.03122999984771
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 144.42736229091858,
+            "median": 143.59728429757106,
+            "stdev": 2.716613817065424,
+            "minimum": 142.2226267696632,
+            "maximum": 147.4621758055215
+          },
+          "values": [
+            147.4621758055215,
+            143.59728429757106,
+            142.2226267696632
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 142796.0,
+            "median": 142796.0,
+            "stdev": 0.0,
+            "minimum": 142796.0,
+            "maximum": 142796.0
+          },
+          "values": [
+            142796,
+            142796,
+            142796
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 3,
+            "mean": 17850.0,
+            "median": 17850.0,
+            "stdev": 0.0,
+            "minimum": 17850.0,
+            "maximum": 17850.0
+          },
+          "values": [
+            17850,
+            17850,
+            17850
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 14279.6,
+            "median": 14279.6,
+            "stdev": 0.0,
+            "minimum": 14279.6,
+            "maximum": 14279.6
+          },
+          "values": [
+            14279.6,
+            14279.6,
+            14279.6
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.43577880859375,
+            "median": 0.43577880859375,
+            "stdev": 0.0,
+            "minimum": 0.43577880859375,
+            "maximum": 0.43577880859375
+          },
+          "values": [
+            0.43577880859375,
+            0.43577880859375,
+            0.43577880859375
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 3,
+            "mean": 0.8715576171875,
+            "median": 0.8715576171875,
+            "stdev": 0.0,
+            "minimum": 0.8715576171875,
+            "maximum": 0.8715576171875
+          },
+          "values": [
+            0.8715576171875,
+            0.8715576171875,
+            0.8715576171875
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 32768,
+      "total_reservoir_nodes": 65536,
+      "node_count": 65536,
+      "coupling_mode": "dense",
+      "steps": 5,
+      "repeats": 1,
+      "warmup_runs": 0,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 60424234240,
+          "components_bytes": {
+            "dense_qr_matrices": 60129542144,
+            "step_temporaries": 2097152,
+            "input_weights": 16777216,
+            "state": 524288,
+            "metadata_vectors": 1572864,
+            "inputs": 1280,
+            "feature_matrix": 5242880,
+            "tape_worst_case": 40960,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": false,
+          "reason": "estimated peak 60424234240 bytes exceeds safety limit 8198326272 bytes (floor of 0.5 * 16396652544 bytes available). The peak figure is a capacity model, not a measurement. The case was not started.",
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 60424234240
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16396652544,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8198326272,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "aborted",
+      "started": false,
+      "abort_stage": "preflight",
+      "abort_reason": "estimated peak 60424234240 bytes exceeds safety limit 8198326272 bytes (floor of 0.5 * 16396652544 bytes available). The peak figure is a capacity model, not a measurement. The case was not started.",
+      "error": null,
+      "initialization_time_s": null,
+      "warmup": null,
+      "forward": null,
+      "reverse": null,
+      "entropy_tape": null,
+      "peak_memory": null,
+      "exact_reversal": null,
+      "raw_result": null
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 32768,
+      "total_reservoir_nodes": 65536,
+      "node_count": 65536,
+      "coupling_mode": "sparse",
+      "steps": 10,
+      "repeats": 1,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 314657280,
+          "components_bytes": {
+            "sparse_partners": 4194304,
+            "sparse_weights": 4194304,
+            "step_temporaries": 8388608,
+            "input_weights": 16777216,
+            "state": 524288,
+            "metadata_vectors": 1572864,
+            "inputs": 2560,
+            "feature_matrix": 10485760,
+            "tape_worst_case": 81920,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 314657280
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16396615680,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8198307840,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 94302208,
+        "baseline_rss_bytes": 57507840,
+        "rss_delta_bytes": 36794368,
+        "sample_count": 19,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.028995500062592328,
+          "median": 0.028995500062592328,
+          "stdev": null,
+          "minimum": 0.028995500062592328,
+          "maximum": 0.028995500062592328
+        },
+        "values": [
+          0.028995500062592328
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 1,
+        "requested_repeats": 1,
+        "finished_repeats": 1,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.07849709992296994,
+            "reverse_s": 0.13499839999713004,
+            "tape_bits": 285317,
+            "tape_bytes": 35665,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 0.07849709992296994,
+            "median": 0.07849709992296994,
+            "stdev": null,
+            "minimum": 0.07849709992296994,
+            "maximum": 0.07849709992296994
+          },
+          "values": [
+            0.07849709992296994
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 7.849709992296994,
+            "median": 7.849709992296994,
+            "stdev": null,
+            "minimum": 7.849709992296994,
+            "maximum": 7.849709992296994
+          },
+          "values": [
+            7.849709992296994
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 127.39324140398956,
+            "median": 127.39324140398956,
+            "stdev": null,
+            "minimum": 127.39324140398956,
+            "maximum": 127.39324140398956
+          },
+          "values": [
+            127.39324140398956
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 0.13499839999713004,
+            "median": 0.13499839999713004,
+            "stdev": null,
+            "minimum": 0.13499839999713004,
+            "maximum": 0.13499839999713004
+          },
+          "values": [
+            0.13499839999713004
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 13.499839999713004,
+            "median": 13.499839999713004,
+            "stdev": null,
+            "minimum": 13.499839999713004,
+            "maximum": 13.499839999713004
+          },
+          "values": [
+            13.499839999713004
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 74.07495200100588,
+            "median": 74.07495200100588,
+            "stdev": null,
+            "minimum": 74.07495200100588,
+            "maximum": 74.07495200100588
+          },
+          "values": [
+            74.07495200100588
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 285317.0,
+            "median": 285317.0,
+            "stdev": null,
+            "minimum": 285317.0,
+            "maximum": 285317.0
+          },
+          "values": [
+            285317
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 35665.0,
+            "median": 35665.0,
+            "stdev": null,
+            "minimum": 35665.0,
+            "maximum": 35665.0
+          },
+          "values": [
+            35665
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 28531.7,
+            "median": 28531.7,
+            "stdev": null,
+            "minimum": 28531.7,
+            "maximum": 28531.7
+          },
+          "values": [
+            28531.7
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 0.43535919189453126,
+            "median": 0.43535919189453126,
+            "stdev": null,
+            "minimum": 0.43535919189453126,
+            "maximum": 0.43535919189453126
+          },
+          "values": [
+            0.43535919189453126
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 0.8707183837890625,
+            "median": 0.8707183837890625,
+            "stdev": null,
+            "minimum": 0.8707183837890625,
+            "maximum": 0.8707183837890625
+          },
+          "values": [
+            0.8707183837890625
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 65536,
+      "total_reservoir_nodes": 131072,
+      "node_count": 131072,
+      "coupling_mode": "dense",
+      "steps": 5,
+      "repeats": 1,
+      "warmup_runs": 0,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 240839116032,
+          "components_bytes": {
+            "dense_qr_matrices": 240518168576,
+            "step_temporaries": 4194304,
+            "input_weights": 33554432,
+            "state": 1048576,
+            "metadata_vectors": 3145728,
+            "inputs": 1280,
+            "feature_matrix": 10485760,
+            "tape_worst_case": 81920,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": false,
+          "reason": "estimated peak 240839116032 bytes exceeds safety limit 8198461440 bytes (floor of 0.5 * 16396922880 bytes available). The peak figure is a capacity model, not a measurement. The case was not started.",
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 240839116032
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16396922880,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8198461440,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "aborted",
+      "started": false,
+      "abort_stage": "preflight",
+      "abort_reason": "estimated peak 240839116032 bytes exceeds safety limit 8198461440 bytes (floor of 0.5 * 16396922880 bytes available). The peak figure is a capacity model, not a measurement. The case was not started.",
+      "error": null,
+      "initialization_time_s": null,
+      "warmup": null,
+      "forward": null,
+      "reverse": null,
+      "entropy_tape": null,
+      "peak_memory": null,
+      "exact_reversal": null,
+      "raw_result": null
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 65536,
+      "total_reservoir_nodes": 131072,
+      "node_count": 131072,
+      "coupling_mode": "sparse",
+      "steps": 10,
+      "repeats": 1,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 360876544,
+          "components_bytes": {
+            "sparse_partners": 8388608,
+            "sparse_weights": 8388608,
+            "step_temporaries": 16777216,
+            "input_weights": 33554432,
+            "state": 1048576,
+            "metadata_vectors": 3145728,
+            "inputs": 2560,
+            "feature_matrix": 20971520,
+            "tape_worst_case": 163840,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 360876544
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16396730368,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8198365184,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 128126976,
+        "baseline_rss_bytes": 57774080,
+        "rss_delta_bytes": 70352896,
+        "sample_count": 38,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.05799730005674064,
+          "median": 0.05799730005674064,
+          "stdev": null,
+          "minimum": 0.05799730005674064,
+          "maximum": 0.05799730005674064
+        },
+        "values": [
+          0.05799730005674064
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 1,
+        "requested_repeats": 1,
+        "finished_repeats": 1,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.17412880004849285,
+            "reverse_s": 0.2861541999736801,
+            "tape_bits": 570900,
+            "tape_bytes": 71363,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 0.17412880004849285,
+            "median": 0.17412880004849285,
+            "stdev": null,
+            "minimum": 0.17412880004849285,
+            "maximum": 0.17412880004849285
+          },
+          "values": [
+            0.17412880004849285
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 17.412880004849285,
+            "median": 17.412880004849285,
+            "stdev": null,
+            "minimum": 17.412880004849285,
+            "maximum": 17.412880004849285
+          },
+          "values": [
+            17.412880004849285
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 57.428753871933395,
+            "median": 57.428753871933395,
+            "stdev": null,
+            "minimum": 57.428753871933395,
+            "maximum": 57.428753871933395
+          },
+          "values": [
+            57.428753871933395
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 0.2861541999736801,
+            "median": 0.2861541999736801,
+            "stdev": null,
+            "minimum": 0.2861541999736801,
+            "maximum": 0.2861541999736801
+          },
+          "values": [
+            0.2861541999736801
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 28.615419997368008,
+            "median": 28.615419997368008,
+            "stdev": null,
+            "minimum": 28.615419997368008,
+            "maximum": 28.615419997368008
+          },
+          "values": [
+            28.615419997368008
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 34.94619334931929,
+            "median": 34.94619334931929,
+            "stdev": null,
+            "minimum": 34.94619334931929,
+            "maximum": 34.94619334931929
+          },
+          "values": [
+            34.94619334931929
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 570900.0,
+            "median": 570900.0,
+            "stdev": null,
+            "minimum": 570900.0,
+            "maximum": 570900.0
+          },
+          "values": [
+            570900
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 71363.0,
+            "median": 71363.0,
+            "stdev": null,
+            "minimum": 71363.0,
+            "maximum": 71363.0
+          },
+          "values": [
+            71363
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 57090.0,
+            "median": 57090.0,
+            "stdev": null,
+            "minimum": 57090.0,
+            "maximum": 57090.0
+          },
+          "values": [
+            57090.0
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 0.4355621337890625,
+            "median": 0.4355621337890625,
+            "stdev": null,
+            "minimum": 0.4355621337890625,
+            "maximum": 0.4355621337890625
+          },
+          "values": [
+            0.4355621337890625
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 0.871124267578125,
+            "median": 0.871124267578125,
+            "stdev": null,
+            "minimum": 0.871124267578125,
+            "maximum": 0.871124267578125
+          },
+          "values": [
+            0.871124267578125
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 131072,
+      "total_reservoir_nodes": 262144,
+      "node_count": 262144,
+      "coupling_mode": "dense",
+      "steps": 5,
+      "repeats": 1,
+      "warmup_runs": 0,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 962446132480,
+          "components_bytes": {
+            "dense_qr_matrices": 962072674304,
+            "step_temporaries": 8388608,
+            "input_weights": 67108864,
+            "state": 2097152,
+            "metadata_vectors": 6291456,
+            "inputs": 1280,
+            "feature_matrix": 20971520,
+            "tape_worst_case": 163840,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": false,
+          "reason": "estimated peak 962446132480 bytes exceeds safety limit 8197681152 bytes (floor of 0.5 * 16395362304 bytes available). The peak figure is a capacity model, not a measurement. The case was not started.",
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 962446132480
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16395362304,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8197681152,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "aborted",
+      "started": false,
+      "abort_stage": "preflight",
+      "abort_reason": "estimated peak 962446132480 bytes exceeds safety limit 8197681152 bytes (floor of 0.5 * 16395362304 bytes available). The peak figure is a capacity model, not a measurement. The case was not started.",
+      "error": null,
+      "initialization_time_s": null,
+      "warmup": null,
+      "forward": null,
+      "reverse": null,
+      "entropy_tape": null,
+      "peak_memory": null,
+      "exact_reversal": null,
+      "raw_result": null
+    },
+    {
+      "benchmark_name": "reservoir",
+      "n_per_block": 131072,
+      "total_reservoir_nodes": 262144,
+      "node_count": 262144,
+      "coupling_mode": "sparse",
+      "steps": 10,
+      "repeats": 1,
+      "warmup_runs": 1,
+      "random_seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "compute_backend": "numpy",
+      "gpu_compute_used": false,
+      "reservoir_parameters": {
+        "leak_exponents": [
+          1,
+          2,
+          3
+        ],
+        "contract_periods": [
+          1,
+          2
+        ],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "memory_estimate": {
+        "model": {
+          "model": "oku_reservoir_peak_v1",
+          "kind": "estimated",
+          "estimated_peak_bytes": 453315072,
+          "components_bytes": {
+            "sparse_partners": 16777216,
+            "sparse_weights": 16777216,
+            "step_temporaries": 33554432,
+            "input_weights": 67108864,
+            "state": 2097152,
+            "metadata_vectors": 6291456,
+            "inputs": 2560,
+            "feature_matrix": 41943040,
+            "tape_worst_case": 327680,
+            "fragmentation_headroom": 268435456
+          },
+          "tape_term": "worst-case 2*n bits per step, not a predicted tape rate"
+        },
+        "decision": {
+          "allowed": true,
+          "reason": null,
+          "estimated_peak_bytes": {
+            "kind": "estimated",
+            "value": 453315072
+          },
+          "available_bytes": {
+            "kind": "measured",
+            "value": 16394813440,
+            "source": "psutil.virtual_memory().available"
+          },
+          "safety_limit_bytes": {
+            "kind": "derived",
+            "value": 8197406720,
+            "formula": "floor(available_bytes * safety_fraction)"
+          },
+          "safety_fraction": 0.5,
+          "rule": "Start the case only when estimated_peak_bytes <= safety_limit_bytes."
+        }
+      },
+      "status": "completed",
+      "started": true,
+      "abort_stage": null,
+      "abort_reason": null,
+      "error": null,
+      "peak_memory": {
+        "kind": "measured",
+        "peak_rss_bytes": 229396480,
+        "baseline_rss_bytes": 57708544,
+        "rss_delta_bytes": 171687936,
+        "sample_count": 82,
+        "sample_interval_s": 0.02,
+        "sampler_joined": true,
+        "limitation": "Process RSS sampled at checkpoints and on a background interval. Spikes shorter than the interval can be missed, so peak_rss_bytes is a measured lower bound of the true peak."
+      },
+      "initialization_time_s": {
+        "summary": {
+          "kind": "measured",
+          "count": 1,
+          "mean": 0.11591549997683614,
+          "median": 0.11591549997683614,
+          "stdev": null,
+          "minimum": 0.11591549997683614,
+          "maximum": 0.11591549997683614
+        },
+        "values": [
+          0.11591549997683614
+        ]
+      },
+      "warmup": {
+        "runs": 1,
+        "excluded_from_summaries": true,
+        "exact_reversal_per_run": [
+          true
+        ],
+        "note": "Warmup calls run, reverse_run, and reset. Those timings are not summarized."
+      },
+      "exact_reversal": {
+        "kind": "measured",
+        "passed": true,
+        "successes": 1,
+        "requested_repeats": 1,
+        "finished_repeats": 1,
+        "success_rate": 1.0,
+        "per_repeat": [
+          true
+        ],
+        "definition": "passed is true only when every requested repeat restores blocks a and b, the entropy-tape bytes, the tape bit count, and the step count bit for bit to the state taken immediately before reservoir.run. success_rate uses the requested repeat count as the denominator, so an unfinished repeat is not a success."
+      },
+      "raw_result": {
+        "repeats": [
+          {
+            "index": 0,
+            "forward_s": 0.4187396999914199,
+            "reverse_s": 0.7349731000140309,
+            "tape_bits": 1142620,
+            "tape_bytes": 142828,
+            "exact": true
+          }
+        ]
+      },
+      "forward": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 0.4187396999914199,
+            "median": 0.4187396999914199,
+            "stdev": null,
+            "minimum": 0.4187396999914199,
+            "maximum": 0.4187396999914199
+          },
+          "values": [
+            0.4187396999914199
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 41.87396999914199,
+            "median": 41.87396999914199,
+            "stdev": null,
+            "minimum": 41.87396999914199,
+            "maximum": 41.87396999914199
+          },
+          "values": [
+            41.87396999914199
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 23.88118442126434,
+            "median": 23.88118442126434,
+            "stdev": null,
+            "minimum": 23.88118442126434,
+            "maximum": 23.88118442126434
+          },
+          "values": [
+            23.88118442126434
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "reverse": {
+        "execution_time_s": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 0.7349731000140309,
+            "median": 0.7349731000140309,
+            "stdev": null,
+            "minimum": 0.7349731000140309,
+            "maximum": 0.7349731000140309
+          },
+          "values": [
+            0.7349731000140309
+          ]
+        },
+        "milliseconds_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 73.4973100014031,
+            "median": 73.4973100014031,
+            "stdev": null,
+            "minimum": 73.4973100014031,
+            "maximum": 73.4973100014031
+          },
+          "values": [
+            73.4973100014031
+          ],
+          "derivation": "elapsed_s * 1000 / steps"
+        },
+        "steps_per_second": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 13.605940135508492,
+            "median": 13.605940135508492,
+            "stdev": null,
+            "minimum": 13.605940135508492,
+            "maximum": 13.605940135508492
+          },
+          "values": [
+            13.605940135508492
+          ],
+          "derivation": "steps / elapsed_s"
+        }
+      },
+      "entropy_tape": {
+        "total_bits": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 1142620.0,
+            "median": 1142620.0,
+            "stdev": null,
+            "minimum": 1142620.0,
+            "maximum": 1142620.0
+          },
+          "values": [
+            1142620
+          ]
+        },
+        "stored_bytes": {
+          "summary": {
+            "kind": "measured",
+            "count": 1,
+            "mean": 142828.0,
+            "median": 142828.0,
+            "stdev": null,
+            "minimum": 142828.0,
+            "maximum": 142828.0
+          },
+          "values": [
+            142828
+          ]
+        },
+        "bits_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 114262.0,
+            "median": 114262.0,
+            "stdev": null,
+            "minimum": 114262.0,
+            "maximum": 114262.0
+          },
+          "values": [
+            114262.0
+          ],
+          "derivation": "tape_bits / steps"
+        },
+        "bits_per_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 0.43587493896484375,
+            "median": 0.43587493896484375,
+            "stdev": null,
+            "minimum": 0.43587493896484375,
+            "maximum": 0.43587493896484375
+          },
+          "values": [
+            0.43587493896484375
+          ],
+          "derivation": "tape_bits / (total_reservoir_nodes * steps)"
+        },
+        "bits_per_block_node_per_step": {
+          "summary": {
+            "kind": "derived",
+            "count": 1,
+            "mean": 0.8717498779296875,
+            "median": 0.8717498779296875,
+            "stdev": null,
+            "minimum": 0.8717498779296875,
+            "maximum": 0.8717498779296875
+          },
+          "values": [
+            0.8717498779296875
+          ],
+          "derivation": "tape_bits / (n_per_block * steps)"
+        },
+        "stored_bytes_note": "Packed bitstream length reported by tape_bytes. This is the raw stored size, not a compressed size.",
+        "definitions": {
+          "total_reservoir_nodes": "2 * n_per_block",
+          "bits_per_node_per_step": "Denominator is total_reservoir_nodes.",
+          "bits_per_block_node_per_step": "Denominator is n_per_block. The Fire Ocean scale table uses this node count when it quotes bits per node."
+        }
+      }
+    }
+  ],
+  "legend": {
+    "measured": "Clock, RSS sample, tape length, or state comparison from this run.",
+    "estimated": "Capacity model used before the run. Not a measurement of the reservoir.",
+    "derived": "Arithmetic from measured values and the recorded configuration."
+  },
+  "protocol": {
+    "clock": "time.perf_counter",
+    "algorithm": "fire_ocean.reservoir.ReversibleChaosReservoir, called unchanged",
+    "compute_backend": "numpy",
+    "initialization": "The constructor, timed once per case.",
+    "inputs": "numpy.random.Generator.normal, float64, shape (steps, input_dim). The Generator seed equals the reservoir seed.",
+    "warmup": "Each warmup iteration calls run(inputs), then reverse_run(inputs), then reset(). Warmup timings are excluded from the published summaries.",
+    "forward": "reservoir.run(inputs), and nothing else inside the timed region.",
+    "reverse": "reservoir.reverse_run(inputs), and nothing else inside the timed region.",
+    "feature_arrays": "The arrays returned by run and reverse_run are deleted before the other direction is timed, matching the caller pattern in examples/benchmark_scale.py. Deletion sits outside both timed regions.",
+    "repeats_share_seed": "Every repeat uses the same weights and the same input draws.",
+    "statistics": "mean, median, sample standard deviation with divisor n-1, minimum, maximum. stdev is null when fewer than two values were summarized.",
+    "summaries": "Published only when every requested repeat finishes without an exception.",
+    "exact_reversal": "passed is true only when every requested repeat restores a, b, the tape bytes, the tape bit count, and the step count bit for bit."
+  },
+  "memory_model": {
+    "name": "oku_reservoir_peak_v1",
+    "dense_qr_matrices": 7,
+    "fragmentation_headroom_bytes": 268435456,
+    "safety_fraction": 0.5,
+    "notes": "Preflight capacity model, not a trace of resident memory. Dense term: 7 float64 n×n matrices. The constructor builds two orthogonal matrices one after the other. During the second factorization the first matrix is still retained, and the factorization holds the input, a transposed workspace, Q, and R, followed by a scaled copy of Q. The count 7 is a structural upper bound for that moment. Sparse term: partner indices and weights for both blocks. Tape term: 2*n bits per step, the cost of recording a flag on every node, which is an upper bound and not a forecast of the measured tape. Feature term: the per-step feature list plus the stacked array returned by run(). Headroom: a fixed allocation for allocator fragmentation. A case starts only when estimated_peak_bytes <= floor(available_bytes * safety_fraction)."
+  },
+  "gpu_benchmark": {
+    "status": "not_run",
+    "reason": "Phase 1 executes the reservoir with NumPy on the CPU. GPU identity is recorded when detection succeeds. No GPU timing is collected."
+  },
+  "comparability": {
+    "cpu_versus_gpu": "This record contains no CPU-versus-GPU comparison. That comparison would require the same computation, the same precision, and the same measurement conditions on both sides."
+  },
+  "case_status_counts": {
+    "completed": 12,
+    "aborted": 4
+  },
+  "status": "finished",
+  "report_files": {
+    "json": "oku_lab/reports/oku-20261212T092914576789Z-75403aba8446.json",
+    "csv": "oku_lab/reports/oku-20261212T092914576789Z-75403aba8446.csv"
+  }
+}

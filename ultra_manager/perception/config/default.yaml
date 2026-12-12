@@ -1,0 +1,13 @@
+schema_version: "1"
+enabled: true
+external_models: false
+external_network: false
+max_chars: 100000
+max_bytes: 2000000
+max_nodes: 1000
+max_edges: 2000
+timeout_s: 2.0
+memory_budget_bytes: 8388608
+batch_chars: 8000
+extraction_method: upl-rules
+extraction_version: "1"

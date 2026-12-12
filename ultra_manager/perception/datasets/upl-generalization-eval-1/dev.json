@@ -1,0 +1,50 @@
+{
+  "dataset_id": "upl-generalization-eval-1",
+  "version": "1",
+  "split": "dev",
+  "source": "hand-authored synthetic Japanese; not a sample of unrestricted text",
+  "annotation_schema_version": "upl-ann-1",
+  "annotation_status": "human_reviewed",
+  "rules_adjusted_on_this_split": false,
+  "cases": [
+    {
+      "id": "dev-place",
+      "text": "金沢は場所である。",
+      "entities": [
+        {
+          "normalized_name": "金沢",
+          "entity_type": "place"
+        }
+      ],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "dev-length",
+      "text": "試料Lの長さは3cmである。",
+      "entities": [
+        {
+          "normalized_name": "試料L",
+          "entity_type": "physical_object"
+        },
+        {
+          "normalized_name": "3",
+          "entity_type": "number"
+        }
+      ],
+      "attributes": [
+        {
+          "subject": "試料L",
+          "name": "length",
+          "value": 3,
+          "unit": "centimetre",
+          "polarity": "positive"
+        }
+      ],
+      "relations": [],
+      "temporals": []
+    }
+  ],
+  "content_hash": "b904bd735cd4f7cc50d453c8de0197a429d8247c37c21e53c68089200f405671"
+}
