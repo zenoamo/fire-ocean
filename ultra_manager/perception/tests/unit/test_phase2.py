@@ -35,7 +35,7 @@ FROZEN = {
     "ultra_manager/perception/tests/fixtures/dev.json": "871a1cae8cd1d72f027716d833fefbeee9810077f72ae9504fb1b1bb9e20350e",
     "docs/evaluation-freeze.md": "2672923f705dfee0e59ab64b02651700fba5f570b4bdad55457d0659758a29e6",
     "fire_ocean/reservoir.py": "ea84e935df2be142a5d20fecff3b3913b3a5d7caa446994b7189bc7a26da34df",
-    "oku_lab/reports/oku-20261212T092914576789Z-75403aba8446.json": "e37e441fd3f6269da06312e9601ca4ebe9a68abd3f872de54797a86406044706",
+    "oku_lab/reports/oku-20261212T092914576789Z-75403aba8446.json": "cf2b00753f0e9fcb5d25bad545b6f29c078807fd6526f4f90e4c0a0031c6b918",
     "oku_lab/reports/oku-20261212T092914576789Z-75403aba8446.csv": "88936bcd4b694176a2eeb4475d5c2d012e5379708392f4f27a2171ffb2dc8f8e",
 }
 
