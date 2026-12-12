@@ -1,0 +1,6 @@
+# OKU phase 1. Fire Ocean itself stays numpy-only.
+# Install from the repository root:
+#   python -m pip install -r oku_lab/requirements.txt
+numpy>=1.24
+psutil>=5.9
+pytest>=7

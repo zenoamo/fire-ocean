@@ -42,8 +42,9 @@ numpy.
 - `fire_ocean/` — the package (graph, reservoir, model, web cycle,
   sources, evaluation, adversarial fixtures).
 - `examples/` — runnable demos and evaluation scripts.
-- `tests/` — four consolidated test files (`test_core.py`,
-  `test_web.py`, `test_adversarial.py`, `test_evaluation.py`).
+- `tests/` — consolidated test files (`test_core.py`,
+  `test_web.py`, `test_adversarial.py`, `test_evaluation.py`,
+  `test_weakness.py`).
 - `docs/evaluation-freeze.md` — the frozen evaluation contract.
 
 ## License

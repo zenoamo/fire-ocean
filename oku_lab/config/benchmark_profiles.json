@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "product": "OKU",
+  "profiles": {
+    "reservoir_smoke": {
+      "benchmark": "reservoir",
+      "description": "Small cases for tests and an engine check. Timings from this profile are not a scale result.",
+      "seed": 0,
+      "input_dim": 4,
+      "fan_in": 8,
+      "warmup_runs": 1,
+      "repeats": 2,
+      "steps": 16,
+      "safety_fraction": 0.5,
+      "rss_sample_interval_s": 0.01,
+      "reservoir": {
+        "leak_exponents": [1, 2, 3],
+        "contract_periods": [1, 2],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "cases": [
+        {"n_per_block": 32, "coupling": "dense"},
+        {"n_per_block": 64, "coupling": "sparse"}
+      ]
+    },
+    "reservoir_scale": {
+      "benchmark": "reservoir",
+      "description": "Phase 1 scale sweep. Node counts are the OKU specification set. Dense and sparse are separate cases. input_dim 32 and seed 0 match examples/benchmark_scale.py; step counts, repeats, and the dense/sparse split do not, so these rows are not the README scale table. Step counts are a measurement setting recorded here. They do not change the Fire Ocean algorithm. A case whose estimated peak exceeds the memory safety limit is aborted before the reservoir is constructed.",
+      "seed": 0,
+      "input_dim": 32,
+      "fan_in": 8,
+      "warmup_runs": 1,
+      "repeats": 1,
+      "steps": 10,
+      "safety_fraction": 0.5,
+      "rss_sample_interval_s": 0.02,
+      "reservoir": {
+        "leak_exponents": [1, 2, 3],
+        "contract_periods": [1, 2],
+        "event_threshold": null,
+        "gain": 0.8,
+        "rho": 1.5,
+        "input_scale": 1.0,
+        "scale": 4096
+      },
+      "cases": [
+        {"n_per_block": 64, "coupling": "dense", "steps": 100, "repeats": 5, "warmup_runs": 1},
+        {"n_per_block": 64, "coupling": "sparse", "steps": 100, "repeats": 5, "warmup_runs": 1},
+        {"n_per_block": 256, "coupling": "dense", "steps": 40, "repeats": 3, "warmup_runs": 1},
+        {"n_per_block": 256, "coupling": "sparse", "steps": 40, "repeats": 3, "warmup_runs": 1},
+        {"n_per_block": 1024, "coupling": "dense", "steps": 20, "repeats": 3, "warmup_runs": 1},
+        {"n_per_block": 1024, "coupling": "sparse", "steps": 20, "repeats": 3, "warmup_runs": 1},
+        {"n_per_block": 4096, "coupling": "dense", "steps": 10, "repeats": 1, "warmup_runs": 1},
+        {"n_per_block": 4096, "coupling": "sparse", "steps": 20, "repeats": 3, "warmup_runs": 1},
+        {"n_per_block": 16384, "coupling": "dense", "steps": 5, "repeats": 1, "warmup_runs": 0},
+        {"n_per_block": 16384, "coupling": "sparse", "steps": 10, "repeats": 3, "warmup_runs": 1},
+        {"n_per_block": 32768, "coupling": "dense", "steps": 5, "repeats": 1, "warmup_runs": 0},
+        {"n_per_block": 32768, "coupling": "sparse", "steps": 10, "repeats": 1, "warmup_runs": 1},
+        {"n_per_block": 65536, "coupling": "dense", "steps": 5, "repeats": 1, "warmup_runs": 0},
+        {"n_per_block": 65536, "coupling": "sparse", "steps": 10, "repeats": 1, "warmup_runs": 1},
+        {"n_per_block": 131072, "coupling": "dense", "steps": 5, "repeats": 1, "warmup_runs": 0},
+        {"n_per_block": 131072, "coupling": "sparse", "steps": 10, "repeats": 1, "warmup_runs": 1}
+      ]
+    }
+  }
+}

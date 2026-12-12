@@ -10,6 +10,10 @@ dist/
 build/
 *.egg-info/
 .venv/
+# Machine-specific OKU measurements. The reports directory stays.
+oku_lab/reports/*.json
+oku_lab/reports/*.csv
+oku_lab/reports/*.md
 # secrets / credentials: never commit, even by accident
 .env.*
 !.env.example
