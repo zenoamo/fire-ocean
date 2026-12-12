@@ -19,7 +19,7 @@
   "benchmark_name": "reservoir",
   "benchmark_configuration": {
     "profile_name": "reservoir_scale",
-    "profile_path": "C:\\Users\\rina1\\Desktop\\zenoamo\\Project Episteme\\fire-ocean\\oku_lab\\config\\benchmark_profiles.json",
+    "profile_path": "oku_lab/config/benchmark_profile.json",
     "profile_sha256": "48a8cfb906bd9c22a27090e7325c93fed724844384126d5abe49e96b6f8d47ea",
     "selection": {
       "coupling": null,
@@ -4648,7 +4648,7 @@
   },
   "status": "finished",
   "report_files": {
-    "json": "C:\\Users\\rina1\\Desktop\\zenoamo\\Project Episteme\\fire-ocean\\oku_lab\\reports\\oku-20261212T092914576789Z-75403aba8446.json",
-    "csv": "C:\\Users\\rina1\\Desktop\\zenoamo\\Project Episteme\\fire-ocean\\oku_lab\\reports\\oku-20261212T092914576789Z-75403aba8446.csv"
+    "json": "oku_lab/reports/oku-20261212T092914576789Z-75403aba8446.json",
+    "csv": "oku_lab/reports/oku-20261212T092914576789Z-75403aba8446.csv"
   }
 }
