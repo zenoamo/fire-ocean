@@ -13,6 +13,8 @@ dependencies = ["numpy"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+# OKU only. The default install stays numpy-only.
+oku = ["psutil>=5.9", "pytest"]
 
 [project.urls]
 Repository = "https://github.com/zenoamo/fire-ocean"
