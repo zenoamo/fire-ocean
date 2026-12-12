@@ -1,0 +1,108 @@
+{
+  "dataset_version": "upl-synthetic-eval-1",
+  "split": "eval",
+  "cases": [
+    {
+      "id": "eval-entity",
+      "text": "大阪は都市である。",
+      "entities": [{"normalized_name": "大阪", "entity_type": "place"}],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "eval-multi",
+      "text": "ミナは神戸に住み、青葉大学に所属する。",
+      "entities": [
+        {"normalized_name": "ミナ", "entity_type": "person"},
+        {"normalized_name": "神戸", "entity_type": "place"},
+        {"normalized_name": "青葉大学", "entity_type": "organization"}
+      ],
+      "attributes": [],
+      "relations": [
+        {"subject": "ミナ", "predicate": "lives_in", "object": "神戸", "polarity": "positive"},
+        {"subject": "ミナ", "predicate": "member_of", "object": "青葉大学", "polarity": "positive"}
+      ],
+      "temporals": []
+    },
+    {
+      "id": "eval-ambiguous",
+      "text": "バンクは川岸でも金融機関でもあり得る。",
+      "expect_uncertainty": "AMBIGUOUS",
+      "entities": [
+        {"normalized_name": "川岸", "entity_type": "place"},
+        {"normalized_name": "金融機関", "entity_type": "organization"}
+      ],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "eval-relations",
+      "text": "基板Aは筐体Bの内部に存在する。筐体Bは第三実験室にある。基板Aの長さは12cmである。",
+      "entities": [
+        {"normalized_name": "基板A", "entity_type": "physical_object"},
+        {"normalized_name": "筐体B", "entity_type": "physical_object"},
+        {"normalized_name": "第三実験室", "entity_type": "place"},
+        {"normalized_name": "12", "entity_type": "number"}
+      ],
+      "attributes": [
+        {"subject": "基板A", "name": "length", "value": 12, "unit": "centimetre", "polarity": "positive"}
+      ],
+      "relations": [
+        {"subject": "基板A", "predicate": "located_inside", "object": "筐体B", "polarity": "positive"},
+        {"subject": "筐体B", "predicate": "located_at", "object": "第三実験室", "polarity": "positive"}
+      ],
+      "temporals": []
+    },
+    {
+      "id": "eval-time",
+      "text": "2020-05-01に測定が始まった。その2日後に終了した。",
+      "entities": [{"normalized_name": "2020-05-01", "entity_type": "time"}],
+      "attributes": [],
+      "relations": [],
+      "temporals": [
+        {"kind": "absolute", "value": "2020-05-01"},
+        {"kind": "relative", "value": "2 day"}
+      ]
+    },
+    {
+      "id": "eval-negation",
+      "text": "試料Cの温度は18度ではない。",
+      "entities": [
+        {"normalized_name": "試料C", "entity_type": "physical_object"},
+        {"normalized_name": "18", "entity_type": "number"}
+      ],
+      "attributes": [
+        {"subject": "試料C", "name": "temperature", "value": 18, "unit": "degree_celsius", "polarity": "negative"}
+      ],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "eval-conflict",
+      "text": "試料Dの温度は18度である。試料Dの温度は40度である。",
+      "expect_conflict": true,
+      "entities": [
+        {"normalized_name": "試料D", "entity_type": "physical_object"},
+        {"normalized_name": "18", "entity_type": "number"},
+        {"normalized_name": "40", "entity_type": "number"}
+      ],
+      "attributes": [
+        {"subject": "試料D", "name": "temperature", "value": 18, "unit": "degree_celsius", "polarity": "positive"},
+        {"subject": "試料D", "name": "temperature", "value": 40, "unit": "degree_celsius", "polarity": "positive"}
+      ],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "eval-causal",
+      "text": "警報のあと停止が起きた。因果は不明である。",
+      "expect_hypothesis": "not_identified",
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": [{"kind": "precedence", "value": "警報->停止"}]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "dataset_id": "upl-generalization-eval-1",
+  "version": "1",
+  "split": "stress",
+  "source": "hand-authored synthetic Japanese; not a sample of unrestricted text",
+  "annotation_schema_version": "upl-ann-1",
+  "annotation_status": "human_reviewed",
+  "rules_adjusted_on_this_split": false,
+  "cases": [
+    {
+      "id": "stress-empty",
+      "text": "   ",
+      "score": false,
+      "expect_failure": true,
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "stress-long",
+      "text": "境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界境界",
+      "score": false,
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "stress-unicode",
+      "text": "éは対象である。",
+      "score": false,
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "stress-repeat",
+      "text": "室蘭は都市である。室蘭は都市である。",
+      "score": false,
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "stress-malformed-time",
+      "text": "2020-13-40に点検が始まった。",
+      "score": false,
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "stress-bad-unit",
+      "text": "試料Zの温度は5個である。",
+      "score": false,
+      "entities": [],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    }
+  ],
+  "content_hash": "476a361712cc24c6ef2e6e0e36ded9c232408618890dd2a5c65a718ac65557f2"
+}

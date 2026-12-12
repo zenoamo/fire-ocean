@@ -1,0 +1,6 @@
+timestamp,value,unit
+2020-01-01T00:00:00Z,1,degree_celsius
+2020-01-01T00:01:00Z,1,degree_celsius
+2020-01-01T00:02:00Z,,degree_celsius
+2020-01-01T00:03:00Z,1,degree_celsius
+2020-01-01T00:04:00Z,50,degree_celsius

@@ -1,0 +1,14 @@
+{
+  "dataset_version": "upl-synthetic-dev-1",
+  "split": "dev",
+  "cases": [
+    {
+      "id": "dev-entity",
+      "text": "東京は都市である。",
+      "entities": [{"normalized_name": "東京", "entity_type": "place"}],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    }
+  ]
+}

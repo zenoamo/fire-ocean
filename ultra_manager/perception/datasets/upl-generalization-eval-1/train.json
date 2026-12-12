@@ -1,0 +1,50 @@
+{
+  "dataset_id": "upl-generalization-eval-1",
+  "version": "1",
+  "split": "train",
+  "source": "hand-authored synthetic Japanese; not a sample of unrestricted text",
+  "annotation_schema_version": "upl-ann-1",
+  "annotation_status": "human_reviewed",
+  "rules_adjusted_on_this_split": false,
+  "cases": [
+    {
+      "id": "train-place",
+      "text": "奈良は都市である。",
+      "entities": [
+        {
+          "normalized_name": "奈良",
+          "entity_type": "place"
+        }
+      ],
+      "attributes": [],
+      "relations": [],
+      "temporals": []
+    },
+    {
+      "id": "train-mass",
+      "text": "試料Kの質量は2kgである。",
+      "entities": [
+        {
+          "normalized_name": "試料K",
+          "entity_type": "physical_object"
+        },
+        {
+          "normalized_name": "2",
+          "entity_type": "number"
+        }
+      ],
+      "attributes": [
+        {
+          "subject": "試料K",
+          "name": "mass",
+          "value": 2,
+          "unit": "kilogram",
+          "polarity": "positive"
+        }
+      ],
+      "relations": [],
+      "temporals": []
+    }
+  ],
+  "content_hash": "5e9ba4b2896bded9206dbfaf1ef2befc80adf7eff343d39c0b19351e7e90ad16"
+}

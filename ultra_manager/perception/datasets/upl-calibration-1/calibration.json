@@ -1,0 +1,68 @@
+{
+  "dataset_id": "upl-calibration-1",
+  "version": "1",
+  "split": "calibration",
+  "source": "hand-labeled fixture for the calibration calculator; these confidences are not fitted probabilities",
+  "annotation_schema_version": "upl-ann-1",
+  "annotation_status": "human_reviewed",
+  "rules_adjusted_on_this_split": false,
+  "cases": [],
+  "rows": [
+    {
+      "slot": "extraction_confidence",
+      "confidence": 0.25,
+      "correct": 1
+    },
+    {
+      "slot": "extraction_confidence",
+      "confidence": 0.25,
+      "correct": 1
+    },
+    {
+      "slot": "extraction_confidence",
+      "confidence": 0.25,
+      "correct": 1
+    },
+    {
+      "slot": "extraction_confidence",
+      "confidence": 0.25,
+      "correct": 1
+    },
+    {
+      "slot": "extraction_confidence",
+      "confidence": 0.25,
+      "correct": 1
+    },
+    {
+      "slot": "extraction_confidence",
+      "confidence": 0.25,
+      "correct": 1
+    },
+    {
+      "slot": "extraction_confidence",
+      "confidence": 0.25,
+      "correct": 1
+    },
+    {
+      "slot": "extraction_confidence",
+      "confidence": 0.25,
+      "correct": 1
+    },
+    {
+      "slot": "relation_confidence",
+      "confidence": 0.5,
+      "correct": 0
+    },
+    {
+      "slot": "relation_confidence",
+      "confidence": 0.5,
+      "correct": 0
+    },
+    {
+      "slot": "relation_confidence",
+      "confidence": 0.5,
+      "correct": 0
+    }
+  ],
+  "content_hash": "42b2be727f8da104e06487e2a9b2e92c84e271caaa4129dd4e34aa33ef028c5e"
+}
