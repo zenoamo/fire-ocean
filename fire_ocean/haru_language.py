@@ -116,13 +116,104 @@ MODALITY_CUES = SPECULATION_ADVERBS + (
                  "しかない", "しかありません")
 WISH_CUES = ("てほしい", "て欲しい", "ほしい", "欲しい",
              "願っている", "願います", "願った", "願う")
-# Figurative (simile) markers.  A copula metaphor with no
-# marker (彼は嵐だ) is NOT detected: there is no safe surface
-# rule for it, and a metaphor dictionary would be guessing.
-# Marker-bearing similes are held uncertain, never asserted
-# literally.  Purpose ように (泳げるように練習した) is not
-# a simile marker here; only まるで / のように / みたいに.
+# Figurative (simile) markers.  Purpose ように
+# (泳げるように練習した) is not a simile marker here; only
+# まるで / のように / みたいに.
 FIGURATIVE_CUES = ("まるで", "のように", "みたいに")
+# Markerless copula metaphor (時間は金だ) has no surface cue,
+# but it does have a semantic type mismatch: an abstract
+# subject equated with a concrete predicate (nature / object /
+# place / event / person-role noun), or a person/animate
+# subject equated with a nature/object noun.  Literal copula
+# claims keep compatible types (東京は日本の首都だ place=role,
+# 水は液体だ substance=state, 金は金属だ material=category,
+# 音楽は芸術だ abstract=abstract), so a mismatch is held
+# uncertain as metaphor_suspect, never asserted.  This is a
+# lexicon, not understanding: metaphors whose nouns fall
+# outside these classes still pass, and the classes are kept
+# broad and systematic (whole semantic fields) rather than
+# tuned to individual sentences.
+ABSTRACT_SUBJECTS = (
+    "時間", "人生", "心", "愛", "言葉", "沈黙", "希望", "夢",
+    "記憶", "運命", "自由", "平和", "孤独", "怒り", "悲しみ",
+    "喜び", "知識", "経験", "歴史", "未来", "過去", "現在",
+    "社会", "文化", "音楽", "芸術", "科学", "数学", "言語",
+    "情報", "力", "勇気", "信頼", "友情", "青春", "死", "生",
+    "命", "魂", "精神", "意識", "思考", "感情", "笑顔", "声",
+    "視線", "態度", "性格", "才能", "努力", "成功", "失敗",
+    "勝利", "敗北", "栄光", "恥", "誇り", "罪", "正義", "真実", "事実",
+    "嘘", "秘密", "約束", "関係", "距離", "教育", "政治",
+    "経済", "法律", "宗教", "哲学", "文学", "詩", "物語", "歌",
+    "恋", "憎しみ", "嫉妬", "不安", "恐怖", "安心", "幸福",
+    "不幸", "健康", "病気", "老い", "若さ", "美しさ", "優しさ",
+    "強さ", "弱さ", "賢さ", "愚かさ", "存在", "意義", "価値",
+    "理想", "現実", "幻想", "運", "偶然", "必然", "秩序",
+    "混沌", "調和", "対立", "変化", "成長", "衰退", "進歩",
+    "革命", "戦争", "争い", "協力", "競争", "支配", "義務",
+    "責任", "権利", "道徳", "倫理", "良心", "好奇心",
+    "想像力", "創造力", "判断力", "魅力", "個性", "品格",
+    "威厳", "権威", "名声", "地位", "財産", "富", "貧困",
+    "価格", "値段", "費用", "収入", "支出", "利益", "損失",
+    "雇用", "失業", "労働", "仕事", "職業", "産業", "農業",
+    "工業", "商業", "貿易",
+)
+# Concrete predicate classes: nature, object/weapon/material,
+# place/building, event/journey, person/role, animal.
+CONCRETE_PREDICATES = (
+    "海", "山", "川", "森", "空", "太陽", "月", "星", "嵐",
+    "風", "雨", "雪", "氷", "炎", "火", "光", "闇", "影", "雲",
+    "雷", "波", "島", "砂漠", "岩", "石", "花", "木", "葉",
+    "根", "種", "実", "翼", "羽", "角", "爪", "牙", "霧", "泡",
+    "霜", "露", "雹", "津波", "洪水", "地震", "火山", "洞窟",
+    "崖", "谷", "丘", "平原", "高原", "泉", "滝", "湖", "池",
+    "沼", "海岸", "浜辺", "砂浜",
+    "金", "宝", "宝物", "宝石", "武器", "凶器", "刃", "剣",
+    "盾", "矢", "槍", "鎧", "銃", "爆弾", "大砲", "鏡", "扉",
+    "鍵", "橋", "城", "塔", "船", "車", "列車", "薬", "毒",
+    "鎖", "糸", "紐", "網", "罠", "楽器", "太鼓", "笛", "鐘",
+    "絵", "写真", "手紙", "本", "地図", "灯台", "王冠",
+    "玉座", "サイコロ", "カード", "人形", "仮面", "衣装",
+    "帽子", "靴", "鞄", "財布", "時計", "眼鏡", "傘", "杖",
+    "棒", "柱", "壁", "屋根", "窓", "階段", "廊下", "部屋",
+    "家", "屋敷", "小屋", "テント", "ガラス", "陶器", "木材",
+    "金属", "プラスチック", "ゴム", "紙", "布", "革", "毛皮",
+    "骨", "肉", "血", "汗", "涙", "黄金", "銀", "銅", "鉄",
+    "鋼", "ダイヤモンド", "ルビー", "真珠", "珊瑚", "象牙",
+    "絹",
+    "学校", "病院", "劇場", "舞台", "戦場", "牢獄", "監獄",
+    "迷宮", "庭園", "市場", "工場", "図書館", "美術館",
+    "神殿", "教会", "墓場", "楽園", "地獄", "天国",
+    "旅", "戦い", "勝負", "試合", "祭り", "宴", "試験",
+    "授業", "冒険", "航海", "登山", "ゲーム", "芝居", "劇",
+    "映画", "眠り",
+    "先生", "友達", "母", "父", "王", "女王", "王子", "姫",
+    "兵士", "戦士", "魔法使い", "盗賊", "泥棒", "医者",
+    "患者", "犯人", "裁判官", "教師", "生徒", "子供",
+    "赤ちゃん", "老人", "巨人", "怪物", "天使", "悪魔", "神",
+    "仏", "探偵", "弁護士", "警察官", "消防士", "運転手",
+    "料理人", "歌手", "俳優", "作家", "詩人", "画家",
+    "音楽家", "学者", "哲学者", "預言者", "占い師", "魔女",
+    "妖精", "幽霊", "吸血鬼",
+    "鳥", "獣", "虫", "蛇", "狼", "ライオン", "虎", "竜",
+    "鳳凰",
+)
+# Person-role predicates are literal for person subjects
+# (田中さんは医師だ / 彼は学生だ) but metaphor for abstract
+# subjects (時間は先生だ).
+PERSON_ROLE_PREDICATES = (
+    "先生", "友達", "母", "父", "王", "女王", "王子", "姫",
+    "兵士", "戦士", "医者", "患者", "犯人", "裁判官", "教師",
+    "生徒", "子供", "赤ちゃん", "老人", "探偵", "弁護士",
+    "警察官", "消防士", "運転手", "料理人", "歌手", "俳優",
+    "作家", "詩人", "画家", "音楽家", "学者", "哲学者",
+)
+ANIMATE_SUBJECTS = (
+    "猫", "犬", "鳥", "魚", "馬", "牛", "豚", "羊", "山羊",
+    "鹿", "熊", "狼", "狐", "兎", "鼠", "蛇", "蛙", "蝶",
+    "蜂", "蟻", "蜘蛛", "鷹", "鷲", "鯨", "鮫", "亀", "蛸",
+    "烏", "鴨", "鶏",
+)
+PERSON_SUBJECT_SUFFIXES = ("さん", "先生", "君", "ちゃん", "様", "氏")
 # Fiction / dream framing prefixes.  Content under such a
 # frame is asserted inside the fiction, not in the real
 # world, so a plain claim under the frame is held uncertain
@@ -373,10 +464,72 @@ def figurative_cues_in(text: str) -> list[str]:
     """Simile markers (まるで / のように / みたいに).
 
     Purpose ように without の/まるで (泳げるように練習した)
-    is not figurative.  Unmarked copula metaphor (彼は嵐だ)
-    has no surface cue and is a documented limitation.
+    is not figurative.
     """
     return [cue for cue in FIGURATIVE_CUES if cue in text]
+
+
+def _lexicon_head(phrase: str, words: tuple[str, ...]) -> Optional[str]:
+    """Longest lexicon word the phrase head ends with, or None.
+
+    The head is the last の-segment (彼の心 -> 心,
+    日本の首都 -> 首都); suffix matching covers modified
+    heads (大きな宝 -> 宝, 作業時間 -> 時間).
+    """
+    head = phrase.split("の")[-1]
+    hits = [w for w in words if head == w or head.endswith(w)]
+    return max(hits, key=len) if hits else None
+
+
+_COPULA_RE = re.compile(
+    r"^(.+?)[はが](.+?)(?:なのだ|なのです|である|だった|でした"
+    r"|だ|です)$")
+
+
+def metaphor_suspect_cues_in(text: str) -> list[str]:
+    """Semantic type mismatch in a copula clause, or [].
+
+    Abstract subject = concrete predicate (時間は金だ),
+    person subject = nature/object predicate (田中さんは嵐だ,
+    彼は嵐だ), animate subject = nature/object predicate
+    (猫は宝だ).  Compatible types stay literal: place=role
+    (東京は日本の首都だ), material=category (金は金属だ),
+    abstract=abstract (音楽は芸術だ), person=role
+    (田中さんは医師だ).  The returned cue is the predicate
+    head noun, a span substring.  Lexicon-bound: metaphors
+    with nouns outside the classes are not detected.
+    """
+    match = _COPULA_RE.match(text)
+    if not match:
+        return []
+    subject, predicate = match.group(1), match.group(2)
+    pred_hit = _lexicon_head(predicate, CONCRETE_PREDICATES)
+    if pred_hit is None:
+        return []
+    # An abstract predicate noun wins over a shorter concrete
+    # suffix inside it (真実は事実だ: 事実 is abstract, its
+    # final 実 is not the fruit).
+    pred_abstract = _lexicon_head(predicate, ABSTRACT_SUBJECTS)
+    if pred_abstract is not None \
+            and len(pred_abstract) >= len(pred_hit):
+        return []
+    if _lexicon_head(subject, ABSTRACT_SUBJECTS) is not None:
+        return [pred_hit]
+    subject_head = subject.split("の")[-1]
+    is_person = subject_head in PRONOUNS or subject_head.endswith(
+        PERSON_SUBJECT_SUFFIXES)
+    if is_person:
+        return [] if pred_hit in PERSON_ROLE_PREDICATES \
+            else [pred_hit]
+    if _lexicon_head(subject, ANIMATE_SUBJECTS) is not None:
+        # Animate = animal/role can be literal taxonomy or
+        # social role (犬は友達だ); nature/object cannot.
+        if pred_hit in PERSON_ROLE_PREDICATES or pred_hit in (
+                "鳥", "獣", "虫", "蛇", "狼", "ライオン", "虎",
+                "竜", "鳳凰"):
+            return []
+        return [pred_hit]
+    return []
 
 
 def fiction_framing_in(text: str) -> Optional[str]:
@@ -948,8 +1101,8 @@ class _Analyzer:
                         polarity=held_polarity)
 
         # Simile markers: held figurative, never asserted
-        # literally.  Unmarked metaphor is undetectable by
-        # cue grammar (documented limitation).
+        # literally.  Unmarked metaphor is handled by the
+        # semantic type-mismatch check below.
         figurative = figurative_cues_in(text)
         if figurative:
             return held(UncertainClaim, cues=tuple(figurative),
@@ -1000,6 +1153,16 @@ class _Analyzer:
             return held(UncertainClaim,
                         cues=tuple(embedded_negations),
                         reason="embedded_negation",
+                        polarity=held_polarity)
+
+        # Markerless copula metaphor: semantic type mismatch
+        # (時間は金だ) is held uncertain, never asserted as a
+        # literal identity.  Checked after negation so
+        # 時間は金ではない stays a negated claim.
+        metaphor = metaphor_suspect_cues_in(text)
+        if metaphor:
+            return held(UncertainClaim, cues=tuple(metaphor),
+                        reason="metaphor_suspect",
                         polarity=held_polarity)
 
         # Unparseable fragments are retained as Unknown.

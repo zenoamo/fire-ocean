@@ -29,8 +29,8 @@ def test_checker_halves_false_pass_no_extra_false_reject():
             == before["over_abstention_rate"] > 0)
     assert fixed["by_category"]["hard-true"]["passed"] == 0
     assert before["by_category"]["hard-true"]["passed"] == 0
-    # Speculation adverbs (おそらく…) are held in both modes;
-    # the only residual fixed false pass is the markerless
-    # metaphor, a documented closed-grammar limitation.
-    assert fixed["false_passes"] == ["時間は金だ。"]
+    # Speculation adverbs (おそらく…) and markerless copula
+    # metaphor (時間は金だ, semantic type mismatch) are held
+    # in both modes; no residual fixed false pass remains.
+    assert fixed["false_passes"] == []
     assert "おそらく彼は知っている。" not in before["false_passes"]

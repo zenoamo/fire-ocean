@@ -83,6 +83,7 @@ from .haru_language import (
     fiction_framing_in,
     figurative_cues_in,
     hearsay_cues_in,
+    metaphor_suspect_cues_in,
     modality_cues_in,
     negation_cues_in,
     wish_cues_in,
@@ -471,6 +472,8 @@ def _held_cues_in(text: str) -> list[tuple[str, str]]:
         found.append(("wish", cue))
     for cue in figurative_cues_in(text):
         found.append(("figurative", cue))
+    for cue in metaphor_suspect_cues_in(text):
+        found.append(("metaphor_suspect", cue))
     framing = fiction_framing_in(text)
     if framing is not None:
         found.append(("fiction_context", framing))

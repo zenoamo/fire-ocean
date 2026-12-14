@@ -10,22 +10,23 @@ Reproduce: `python examples/haru_false_reject_eval.py`.
 
 | metric | before (gate only) | fixed (+ independent checker) |
 |---|---:|---:|
-| false pass rate | 3/36 = 8.3% | **1/36 = 2.8%** |
+| false pass rate | 2/36 = 5.6% | **0/36 = 0%** |
 | false reject rate | 10/36 = 27.8% | 10/36 = 27.8% |
 | over-abstention (HOLD on true fact) | 27.8% | 27.8% |
-| precision | 0.897 | **0.963** |
+| precision | 0.929 | **1.000** |
 | recall | 0.722 | 0.722 |
-| F1 | 0.800 | **0.825** |
+| F1 | 0.813 | **0.839** |
 
-(An earlier run of this set measured false pass 11.1% →
-5.6%; the speculation-adverb fix below moved both modes
-down one case.)
+(Earlier runs measured false pass 11.1% → 5.6%, then
+8.3% → 2.8% after the speculation-adverb fix, then the
+markerless-metaphor fix below moved both modes down one
+more case.)
 
 ## Reading
 
-- The independent checker **cut false passes by two thirds
-  (3 → 1) and cost zero additional false rejects** on this
-  set.  Both hearsay false passes (`との噂` / `との話` forms)
+- The independent checker **eliminated the remaining false
+  passes (2 → 0) and cost zero additional false rejects**
+  on this set.  Both hearsay false passes (`との噂` / `との話` forms)
   moved to blocked; no true fact changed outcome in either
   direction.
 - The 27.8% false-reject rate is **pre-existing
@@ -84,6 +85,24 @@ Before the fix, fixed-mode false passes were 2/36:
    False pass: before 11.1% → 8.3%, fixed 5.6% → 2.8%;
    false rejects unchanged.
 2. `時間は金だ。` — markerless copula metaphor.  No surface
-   cue distinguishes it from `東京は日本の首都だ`; a
-   metaphor dictionary would be guessing.  Documented
-   limitation of the closed cue grammar, unchanged.
+   cue distinguishes it from `東京は日本の首都だ`, but a
+   semantic type mismatch does: an abstract subject equated
+   with a concrete predicate (nature / object / place /
+   event / person-role noun), or a person/animate subject
+   equated with a nature/object noun (田中さんは嵐だ), is
+   held uncertain as `metaphor_suspect` in both
+   implementations, each with its own lexicon.  Compatible
+   types stay literal (東京は日本の首都だ place=role,
+   金は金属だ material=category, 音楽は芸術だ
+   abstract=abstract, 田中さんは医師だ person=role;
+   時間は金ではない stays negated).  Measured on invented
+   sets: metaphor detection 30/30, literal false-HOLD
+   0/40, and 14/20 on a further metaphor set including
+   predicates outside the lexicon classes (人生はマラソンだ
+   / 視線はレーザーだ / 愛は病だ are missed).  This is a
+   lexicon, not understanding: coverage is bounded by the
+   semantic classes, and the sets are author-written, so
+   the numbers show the mechanism works on its contract
+   surface, not real-world metaphor accuracy.
+   False pass: before 8.3% → 5.6%, fixed 2.8% → 0%;
+   false rejects unchanged.

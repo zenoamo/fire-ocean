@@ -271,6 +271,96 @@ _LEXICAL_NAI = (
 )
 
 _FIGURATIVE = ("まるで", "のように", "みたいに")
+
+# Markerless copula metaphor, from the spec's semantic-type
+# rule, reimplemented with this checker's own inventories:
+# an abstract subject equated with a concrete predicate
+# (時間は金だ), or a person/animate subject equated with a
+# nature/object predicate (田中さんは嵐だ), is held material,
+# not a literal identity.  Compatible types (東京は日本の
+# 首都だ, 金は金属だ, 音楽は芸術だ, 田中さんは医師だ) are not.
+_ABSTRACT_NOUNS = frozenset(
+    "時間 人生 心 愛 言葉 沈黙 希望 夢 記憶 運命 自由 平和 "
+    "孤独 怒り 悲しみ 喜び 知識 経験 歴史 未来 過去 現在 "
+    "社会 文化 音楽 芸術 科学 数学 言語 情報 力 勇気 信頼 "
+    "友情 青春 死 命 魂 精神 意識 思考 感情 笑顔 声 視線 "
+    "態度 性格 才能 努力 成功 失敗 勝利 敗北 栄光 恥 誇り "
+    "罪 正義 真実 事実 嘘 秘密 約束 関係 距離 教育 政治 経済 "
+    "法律 宗教 哲学 文学 詩 物語 歌 恋 不安 恐怖 幸福 健康 "
+    "病気 老い 若さ 存在 意義 価値 理想 現実 幻想 運 秩序 "
+    "混沌 調和 変化 成長 進歩 革命 戦争 協力 競争 支配 "
+    "義務 責任 権利 道徳 倫理 良心 好奇心 想像力 創造力 "
+    "魅力 個性 品格 威厳 権威 名声 地位 財産 富 貧困 価格 "
+    "費用 収入 支出 利益 損失 雇用 労働 仕事 職業 産業 "
+    "農業 工業 商業 貿易".split())
+_CONCRETE_NOUNS = frozenset(
+    "海 山 川 森 空 太陽 月 星 嵐 風 雨 雪 氷 炎 火 光 闇 "
+    "影 雲 雷 波 島 砂漠 岩 石 花 木 葉 根 種 実 翼 羽 角 "
+    "爪 牙 霧 泡 霜 露 津波 洪水 地震 火山 洞窟 崖 谷 丘 "
+    "平原 泉 滝 湖 池 沼 海岸 砂浜 金 宝 宝物 宝石 武器 "
+    "凶器 刃 剣 盾 矢 槍 鎧 銃 爆弾 大砲 鏡 扉 鍵 橋 城 塔 "
+    "船 車 列車 薬 毒 鎖 糸 紐 網 罠 楽器 太鼓 笛 鐘 絵 "
+    "写真 手紙 本 地図 灯台 王冠 玉座 サイコロ カード 人形 "
+    "仮面 衣装 帽子 靴 鞄 財布 時計 眼鏡 傘 杖 棒 柱 壁 "
+    "屋根 窓 階段 廊下 部屋 家 屋敷 小屋 テント ガラス "
+    "陶器 木材 金属 プラスチック ゴム 紙 布 革 毛皮 骨 肉 "
+    "血 汗 涙 黄金 銀 銅 鉄 鋼 ダイヤモンド ルビー 真珠 "
+    "珊瑚 象牙 絹 学校 病院 劇場 舞台 戦場 牢獄 監獄 迷宮 "
+    "庭園 市場 工場 図書館 美術館 神殿 教会 墓場 楽園 "
+    "地獄 天国 旅 戦い 勝負 試合 祭り 宴 試験 授業 冒険 "
+    "航海 登山 ゲーム 芝居 劇 映画 眠り 先生 友達 母 父 "
+    "王 女王 王子 姫 兵士 戦士 魔法使い 盗賊 泥棒 医者 "
+    "患者 犯人 裁判官 教師 生徒 子供 赤ちゃん 老人 巨人 "
+    "怪物 天使 悪魔 神 仏 探偵 弁護士 警察官 消防士 "
+    "運転手 料理人 歌手 俳優 作家 詩人 画家 音楽家 学者 "
+    "哲学者 預言者 占い師 魔女 妖精 幽霊 吸血鬼 鳥 獣 虫 "
+    "蛇 狼 ライオン 虎 竜 鳳凰".split())
+_ROLE_NOUNS = frozenset(
+    "先生 友達 母 父 王 女王 王子 姫 兵士 戦士 医者 患者 "
+    "犯人 裁判官 教師 生徒 子供 赤ちゃん 老人 探偵 弁護士 "
+    "警察官 消防士 運転手 料理人 歌手 俳優 作家 詩人 画家 "
+    "音楽家 学者 哲学者".split())
+_ANIMAL_NOUNS = frozenset(
+    "猫 犬 鳥 魚 馬 牛 豚 羊 山羊 鹿 熊 狼 狐 兎 鼠 蛇 蛙 "
+    "蝶 蜂 蟻 蜘蛛 鷹 鷲 鯨 鮫 亀 蛸 烏 鴨 鶏 獣 虫 "
+    "ライオン 虎 竜 鳳凰".split())
+_PERSON_PRONOUNS = frozenset(
+    ("彼", "彼女", "彼ら", "彼女ら"))
+
+
+def _noun_head(phrase: str, nouns: frozenset) -> str | None:
+    head = phrase.rsplit("の", 1)[-1]
+    matches = [n for n in nouns if head.endswith(n)]
+    return max(matches, key=len) if matches else None
+
+
+def _metaphor_suspect(core: str) -> str | None:
+    """Predicate noun of a type-mismatched copula, or None."""
+    match = re.fullmatch(
+        r"(.+?)[はが](.+?)(?:なのだ|なのです|である|だった"
+        r"|でした|だ|です)", core)
+    if not match:
+        return None
+    subject, predicate = match.group(1), match.group(2)
+    pred = _noun_head(predicate, _CONCRETE_NOUNS)
+    if pred is None:
+        return None
+    # Abstract predicate noun beats a shorter concrete suffix
+    # inside it (真実は事実だ).
+    pred_abstract = _noun_head(predicate, _ABSTRACT_NOUNS)
+    if pred_abstract is not None and len(pred_abstract) >= len(pred):
+        return None
+    if _noun_head(subject, _ABSTRACT_NOUNS) is not None:
+        return pred
+    subject_head = subject.rsplit("の", 1)[-1]
+    if subject_head in _PERSON_PRONOUNS or subject_head.endswith(
+            ("さん", "先生", "君", "ちゃん", "様", "氏")):
+        return None if pred in _ROLE_NOUNS else pred
+    if _noun_head(subject, _ANIMAL_NOUNS) is not None:
+        if pred in _ROLE_NOUNS or pred in _ANIMAL_NOUNS:
+            return None
+        return pred
+    return None
 _IMPERATIVE_FINAL = ("てちょうだい", "てください", "て下さい",
                      "なさい", "てくれ")
 
@@ -481,6 +571,9 @@ def _categories(span_text: str) -> dict[str, str]:
     cue = _phrase_cue(core, _FIGURATIVE)
     if cue:
         found["figurative"] = cue
+    cue = _metaphor_suspect(core)
+    if cue:
+        found["metaphor_suspect"] = cue
     cue = _final_cue(core, _IMPERATIVE_FINAL)
     if cue:
         found["imperative"] = cue
