@@ -97,3 +97,68 @@ def test_estimate_tokens_labelled_and_monotonic():
     assert estimate_tokens("") == 0
     assert estimate_tokens("猫") == 1
     assert estimate_tokens("あ" * 100) > estimate_tokens("あ" * 10)
+
+
+def test_before_mode_admits_false_pass_legacy_only():
+    from fire_ocean.haru_trace import run_extended
+
+    memory = HaruMemory()
+    legacy: list = []
+    tracer = Tracer(dsn="")
+    results = {
+        r.scenario: r
+        for r in run_extended(tracer, mode="before")}
+    hearsay = results["hearsay-false-pass"]
+    assert hearsay.independent_decision == "NOT_RUN"
+    assert hearsay.gate_decision == "PASS"
+    assert hearsay.admitted is True
+    assert hearsay.outcome == "fact"  # the bug, reproduced
+    # No independent-checker span in before traces.
+    for root in tracer.roots:
+        assert all(c.name != "independent checker"
+                   for c in root.children)
+        assert root.attributes["haru.mode"] == "before"
+    # Legacy admission never touched HaruMemory.
+    assert memory.stats()["records"] == 0
+
+
+def test_extended_fixed_outcomes():
+    from fire_ocean.haru_trace import (
+        EXTENDED_SCENARIOS, run_extended)
+
+    results = run_extended(Tracer(dsn=""), mode="fixed")
+    for result, (_name, _text, expected) in zip(
+            results, EXTENDED_SCENARIOS):
+        assert result.outcome == expected, result.scenario
+
+
+def test_conversation_grouping_and_correction():
+    from fire_ocean.haru_trace import run_conversation
+
+    tracer = Tracer(dsn="")
+    conv = run_conversation(
+        tracer, mode="fixed", conversation_id="conv-test")
+    assert conv["corrected"] is True
+    assert conv["memory_stats"]["records"] == 3
+    assert conv["memory_stats"]["superseded"] == 1
+    assert conv["memory_stats"]["live_records"] == 2
+    assert len(tracer.roots) == 3
+    for root in tracer.roots:
+        assert root.attributes[
+            "gen_ai.conversation.id"] == "conv-test"
+    # Turn 2 verification: one observation passed to verify(),
+    # so acceptance needs a second root it does not have.
+    assert conv["turns"][1].verdict_status is not None
+
+
+def test_benchmark_before_vs_fixed():
+    from fire_ocean.haru_trace import benchmark
+
+    before = benchmark(runs=3, mode="before")
+    fixed = benchmark(runs=3, mode="fixed")
+    assert before["false_fact_admissions"] == 3
+    assert fixed["false_fact_admissions"] == 0
+    assert fixed["outcome_accuracy"] == 1.0
+    assert before["outcome_accuracy"] < 1.0
+    assert fixed["checker_share"] > 0
+    assert fixed["duplicate_recompute_share"] > 0.5

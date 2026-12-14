@@ -19,17 +19,27 @@ dependency-root counts only. Source text is never put on a
 span.
 
 Demo scenarios (invented sentences, no sealed content):
+`clean-fact`, `hearsay-false-pass`, `held-modality`, plus an
+extended 9-scenario set (`--extended`: conditional, wish,
+speculation, fiction, negation, quotation, metaphor).
 
-1. `clean-fact` — PASS, admitted to memory
-2. `hearsay-false-pass` — main grammar asserts a hearsay
-   sentence; gate alone would PASS, independent checker FAILs,
-   admission refused
-3. `held-modality` — HOLD, not admitted
+## Before / after modes
+
+- `--mode before`: pre-fix agent, no independent checker;
+  legacy admission simulated into a list sink (labelled
+  `haru.legacy_simulated=true`, never into HaruMemory).
+  Sentry environment `sentry-challenge-before`.
+- `--mode fixed`: current agent with independent checker.
+  Sentry environment `sentry-challenge-fixed`.
+- `--conversation`: adds a 3-turn session (teach A, teach B +
+  verify, correction) grouped by `gen_ai.conversation.id`.
+- `--benchmark 20`: local latency/outcome stats, both modes,
+  no Sentry traffic.
 
 ## Run locally (no account)
 
 ```bash
-python examples/haru_sentry_tracing_demo.py
+python examples/haru_sentry_tracing_demo.py --mode both --extended --conversation
 ```
 
 Prints the trace tree and writes `examples/haru_trace_spans.json`.
@@ -48,7 +58,11 @@ Prints the trace tree and writes `examples/haru_trace_spans.json`.
 
    ```bash
    SENTRY_DSN=https://...@...ingest.sentry.io/... \
-       python examples/haru_sentry_tracing_demo.py
+       python examples/haru_sentry_tracing_demo.py \
+           --mode before --extended --conversation --runs 5
+   SENTRY_DSN=https://...@...ingest.sentry.io/... \
+       python examples/haru_sentry_tracing_demo.py \
+           --mode fixed --extended --conversation --runs 5
    ```
 
 4. Open the Sentry project → Traces / Agents view. Screenshot

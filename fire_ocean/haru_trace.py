@@ -92,25 +92,29 @@ class Tracer:
     ``sentry_active`` reports which sink(s) are live.
     """
 
-    def __init__(self, dsn: Optional[str] = None) -> None:
+    def __init__(self, dsn: Optional[str] = None,
+                 environment: Optional[str] = None) -> None:
         self.roots: list[Span] = []
         self._stack: list[Span] = []
         self._sentry: Any = None
         self._sentry_stack: list[Any] = []
+        self.environment = environment
         self.dsn = dsn if dsn is not None else os.environ.get(
             "SENTRY_DSN") or None
         if self.dsn:
             try:
                 import sentry_sdk
 
+                kwargs: dict[str, Any] = {
+                    "dsn": self.dsn, "traces_sample_rate": 1.0}
+                if environment:
+                    kwargs["environment"] = environment
                 try:
                     sentry_sdk.init(
-                        dsn=self.dsn, traces_sample_rate=1.0,
-                        send_default_pii=False)
+                        send_default_pii=False, **kwargs)
                 except TypeError:
                     # sentry-sdk 3.x dropped send_default_pii.
-                    sentry_sdk.init(
-                        dsn=self.dsn, traces_sample_rate=1.0)
+                    sentry_sdk.init(**kwargs)
                 self._sentry = sentry_sdk
             except Exception:
                 # Missing SDK / bad DSN: local sink still works.
@@ -233,8 +237,29 @@ class AgentRunResult:
     independent_decision: str
     admitted: bool
     claim_kinds: tuple[str, ...]
-    verdict_status: Optional[str]
-    verdict_accepted: Optional[bool]
+    verdict_status: Optional[str] = None
+    verdict_accepted: Optional[bool] = None
+    mode: str = "fixed"
+    conversation_id: Optional[str] = None
+    record_id: Optional[str] = None
+
+    @property
+    def outcome(self) -> str:
+        """Admission outcome category.
+
+        ``fact`` = admitted as an asserted claim;
+        ``stored-nonfact`` = admitted with a non-asserted kind
+        (conditional / wish / speculation / fiction -- stored,
+        never promoted to a graph fact); ``held`` = abstained;
+        ``blocked`` = gate FAIL.
+        """
+        if not self.admitted:
+            return ("blocked" if self.gate_decision == "FAIL"
+                    else "held")
+        if self.claim_kinds and all(
+                k == "asserted" for k in self.claim_kinds):
+            return "fact"
+        return "stored-nonfact"
 
 
 def _decision_without(checks: Any, exclude: str) -> str:
@@ -254,19 +279,42 @@ def run_audit_agent(
         tracer: Tracer, scenario: str, text: str,
         memory: HaruMemory,
         hypothesis: Optional[str] = None,
-        source_id: str = "demo") -> AgentRunResult:
+        source_id: str = "demo",
+        mode: str = "fixed",
+        conversation_id: Optional[str] = None,
+        turn: Optional[int] = None,
+        legacy_sink: Optional[list] = None) -> AgentRunResult:
     """Run one HARU audit-agent pass under a trace.
 
     Steps, each a span: model call (language analysis), tool
     calls for structure, gate, independent checker, memory
     admission, and optional hypothesis verification.
+
+    ``mode="before"`` reproduces the pre-fix agent: no
+    independent-checker span, and admission follows the gate
+    decision *without* the checker.  Legacy admission goes to
+    ``legacy_sink`` (a plain list), never into ``HaruMemory`` --
+    there is no ungated append, and this demo does not add one.
+    The span is labelled ``haru.legacy_simulated=true``.
+    ``mode="fixed"`` is the current agent.
     """
+    if mode not in ("before", "fixed"):
+        raise ValueError(f"unknown mode: {mode!r}")
+    conv_attrs: dict[str, Any] = {}
+    if conversation_id is not None:
+        conv_attrs["gen_ai.conversation.id"] = conversation_id
+    if turn is not None:
+        conv_attrs["haru.turn"] = turn
     with tracer.span(
             f"haru-audit-agent:{scenario}",
             "gen_ai.invoke_agent",
             {"gen_ai.operation.name": "invoke_agent",
              "gen_ai.agent.name": "haru-audit-agent",
-             "scenario": scenario}) as run:
+             "scenario": scenario,
+             "haru.mode": mode,
+             "haru.independent_checker":
+                 "present" if mode == "fixed" else "absent",
+             **conv_attrs}) as run:
         input_tokens = estimate_tokens(text)
         with tracer.span(
                 "haru-language analyze", "gen_ai.chat",
@@ -278,7 +326,7 @@ def run_audit_agent(
                  "haru.tokens_estimated": True,
                  "haru.model_note":
                      "cue grammar, no API call; tokens estimated",
-                 "input_chars": len(text)}) as model_span:
+                 "input_chars": len(text), **conv_attrs}) as model_span:
             result = analyze(text)
             kinds = tuple(c.kind for c in result.claims)
             output_tokens = estimate_tokens(" ".join(kinds))
@@ -295,8 +343,8 @@ def run_audit_agent(
         with tracer.span(
                 "organize", "gen_ai.execute_tool",
                 {"gen_ai.operation.name": "execute_tool",
-                 "gen_ai.tool.name": "haru_structure.organize"}
-                ) as tool_span:
+                 "gen_ai.tool.name": "haru_structure.organize",
+                 **conv_attrs}) as tool_span:
             structure = organize(result)
             tool_span.attributes.update({
                 "entities": len(structure.entities),
@@ -307,8 +355,8 @@ def run_audit_agent(
         with tracer.span(
                 "validation gate", "gen_ai.execute_tool",
                 {"gen_ai.operation.name": "execute_tool",
-                 "gen_ai.tool.name": "haru_gate.gate_observation"}
-                ) as gate_span:
+                 "gen_ai.tool.name": "haru_gate.gate_observation",
+                 **conv_attrs}) as gate_span:
             report = gate_observation(
                 text, result=result, structure=structure,
                 provenance=Provenance(source_id=source_id))
@@ -320,37 +368,69 @@ def run_audit_agent(
                         report.checks, "independent_checker"),
             })
 
-        with tracer.span(
-                "independent checker", "gen_ai.execute_tool",
-                {"gen_ai.operation.name": "execute_tool",
-                 "gen_ai.tool.name":
-                 "haru_independent.validate_independent"}
-                ) as ind_span:
-            independent = validate_independent(text, result)
-            failed = [c.name for c in independent.checks
-                      if c.status == "FAIL"]
-            ind_span.attributes.update({
-                "independent_decision": independent.decision,
-                "failed_checks": ",".join(failed) or "none",
-            })
-            if independent.decision == "FAIL":
-                ind_span.status = "error"
+        gate_without = _decision_without(
+            report.checks, "independent_checker")
+        independent_decision = "NOT_RUN"
+        if mode == "fixed":
+            with tracer.span(
+                    "independent checker", "gen_ai.execute_tool",
+                    {"gen_ai.operation.name": "execute_tool",
+                     "gen_ai.tool.name":
+                     "haru_independent.validate_independent",
+                     **conv_attrs}) as ind_span:
+                independent = validate_independent(text, result)
+                independent_decision = independent.decision
+                failed = [c.name for c in independent.checks
+                          if c.status == "FAIL"]
+                ind_span.attributes.update({
+                    "independent_decision": independent.decision,
+                    "failed_checks": ",".join(failed) or "none",
+                })
+                if independent.decision == "FAIL":
+                    ind_span.status = "error"
 
+        record_id: Optional[str] = None
         with tracer.span(
                 "memory admit", "gen_ai.execute_tool",
                 {"gen_ai.operation.name": "execute_tool",
-                 "gen_ai.tool.name": "haru_gate.admit_to_memory"}
+                 "gen_ai.tool.name": "haru_gate.admit_to_memory",
+                 "haru.mode": mode, **conv_attrs}
                 ) as admit_span:
-            admit_report = admit_to_memory(
-                memory, text, result=result, structure=structure,
-                source_id=source_id)
-            admit_span.attributes.update({
-                "admitted": admit_report.admitted,
-                "gate_decision": admit_report.decision,
-                "memory_records": memory.stats()["records"],
-                "dependency_roots":
-                    memory.stats()["dependency_roots"],
-            })
+            if mode == "before":
+                # Pre-fix agent: admission follows the gate
+                # without the independent checker.  Simulated
+                # into a plain list sink -- HaruMemory has no
+                # ungated append and none is added here.
+                admitted = gate_without == "PASS"
+                if admitted and legacy_sink is not None:
+                    legacy_sink.append({
+                        "scenario": scenario,
+                        "claim_kinds": kinds})
+                admit_span.attributes.update({
+                    "admitted": admitted,
+                    "gate_decision": gate_without,
+                    "haru.legacy_simulated": True,
+                    "memory_records": (
+                        len(legacy_sink)
+                        if legacy_sink is not None
+                        else int(admitted)),
+                })
+                admit_decision = gate_without
+            else:
+                admit_report = admit_to_memory(
+                    memory, text, result=result,
+                    structure=structure, source_id=source_id)
+                admitted = admit_report.admitted
+                admit_decision = admit_report.decision
+                record_id = admit_report.record_id
+                admit_span.attributes.update({
+                    "admitted": admitted,
+                    "gate_decision": admit_decision,
+                    "memory_records":
+                        memory.stats()["records"],
+                    "dependency_roots":
+                        memory.stats()["dependency_roots"],
+                })
 
         verdict_status: Optional[str] = None
         verdict_accepted: Optional[bool] = None
@@ -358,8 +438,8 @@ def run_audit_agent(
             with tracer.span(
                     "verify hypothesis", "gen_ai.execute_tool",
                     {"gen_ai.operation.name": "execute_tool",
-                 "gen_ai.tool.name": "haru_reason.verify"}
-                    ) as verify_span:
+                     "gen_ai.tool.name": "haru_reason.verify",
+                     **conv_attrs}) as verify_span:
                 verdict = verify(hypothesis, [
                     Observation(
                         text, Provenance(source_id=source_id))])
@@ -375,20 +455,23 @@ def run_audit_agent(
                 })
 
         run.attributes.update({
-            "gate_decision": report.decision,
-            "independent_decision": independent.decision,
-            "admitted": admit_report.admitted,
+            "gate_decision": admit_decision,
+            "gate_with_independent_checker": report.decision,
+            "independent_decision": independent_decision,
+            "admitted": admitted,
         })
         return AgentRunResult(
             scenario=scenario,
-            gate_decision=report.decision,
-            gate_without_independent=_decision_without(
-                report.checks, "independent_checker"),
-            independent_decision=independent.decision,
-            admitted=admit_report.admitted,
+            gate_decision=admit_decision,
+            gate_without_independent=gate_without,
+            independent_decision=independent_decision,
+            admitted=admitted,
             claim_kinds=kinds,
             verdict_status=verdict_status,
-            verdict_accepted=verdict_accepted)
+            verdict_accepted=verdict_accepted,
+            mode=mode,
+            conversation_id=conversation_id,
+            record_id=record_id)
 
 
 SCENARIOS: tuple[tuple[str, str, Optional[str]], ...] = (
@@ -408,3 +491,191 @@ def run_demo(tracer: Optional[Tracer] = None) -> Tracer:
             tracer, scenario, text, memory,
             hypothesis=hypothesis)
     return tracer
+
+
+# Extended scenario set: (name, invented text, expected outcome
+# in fixed mode).  "stored-nonfact" claims keep their kind and
+# are never promoted to graph facts; "held" is abstention.
+EXTENDED_SCENARIOS: tuple[tuple[str, str, str], ...] = (
+    ("clean-fact", "猫は動物だ。", "fact"),
+    ("hearsay-false-pass", "明日は雨だとの噂だ。", "blocked"),
+    ("conditional", "雨が降れば、試合は中止だ。",
+     "stored-nonfact"),
+    ("wish", "明日晴れてほしい。", "stored-nonfact"),
+    ("speculation", "たぶん彼は来るだろう。", "stored-nonfact"),
+    ("fiction", "物語の中で、竜は空を飛んだ。",
+     "stored-nonfact"),
+    ("negation", "彼は犯人ではない。", "held"),
+    ("quotation", "彼は「明日行く」と言った。", "held"),
+    ("metaphor", "彼の心は氷だ。", "held"),
+)
+
+
+def run_extended(
+        tracer: Tracer, mode: str = "fixed",
+        conversation_id: Optional[str] = None,
+        ) -> list[AgentRunResult]:
+    """Run the extended scenario set in one mode."""
+    memory = HaruMemory()
+    legacy_sink: list = []
+    return [
+        run_audit_agent(
+            tracer, name, text, memory, mode=mode,
+            conversation_id=conversation_id,
+            legacy_sink=legacy_sink)
+        for name, text, _expected in EXTENDED_SCENARIOS]
+
+
+def run_conversation(
+        tracer: Tracer, mode: str = "fixed",
+        conversation_id: Optional[str] = None,
+        ) -> dict[str, Any]:
+    """Multi-turn session grouped by ``gen_ai.conversation.id``.
+
+    Turn 1: teach a fact (source alice).  Turn 2: same fact
+    from an independent source (bob) + hypothesis verification
+    (acceptance needs >= 2 independent roots).  Turn 3: a
+    correction superseding alice's record; the old record is
+    preserved in history, excluded from the live view.
+    In before mode the correction is legacy-simulated.
+    """
+    conversation_id = conversation_id or (
+        f"haru-demo-{mode}-{uuid.uuid4().hex[:8]}")
+    memory = HaruMemory()
+    legacy_sink: list = []
+    turns = [
+        run_audit_agent(
+            tracer, "teach-alice", "猫は動物だ。", memory,
+            source_id="alice", mode=mode,
+            conversation_id=conversation_id, turn=1,
+            legacy_sink=legacy_sink),
+        run_audit_agent(
+            tracer, "teach-bob-verify", "猫は動物だ。", memory,
+            hypothesis="猫は動物だ。", source_id="bob",
+            mode=mode, conversation_id=conversation_id, turn=2,
+            legacy_sink=legacy_sink),
+    ]
+    corrected = False
+    with tracer.span(
+            "haru-audit-agent:correction",
+            "gen_ai.invoke_agent",
+            {"gen_ai.operation.name": "invoke_agent",
+             "gen_ai.agent.name": "haru-audit-agent",
+             "scenario": "correction", "haru.mode": mode,
+             "gen_ai.conversation.id": conversation_id,
+             "haru.turn": 3}) as run:
+        with tracer.span(
+                "memory correction", "gen_ai.execute_tool",
+                {"gen_ai.operation.name": "execute_tool",
+                 "gen_ai.tool.name":
+                 "haru_memory.add_correction",
+                 "gen_ai.conversation.id": conversation_id,
+                 "haru.turn": 3}) as tool_span:
+            if mode == "fixed" and turns[0].record_id:
+                record = memory.add_correction(
+                    turns[0].record_id, "猫は哺乳類だ。",
+                    source_id="alice")
+                corrected = True
+                tool_span.attributes.update({
+                    "corrected": True,
+                    "supersedes_record": True,
+                    "memory_records":
+                        memory.stats()["records"],
+                    "live_records":
+                        memory.stats()["live_records"],
+                    "superseded":
+                        memory.stats()["superseded"],
+                })
+                run.attributes.update({
+                    "admitted": True,
+                    "record_sequence": record.sequence})
+            else:
+                legacy_sink.append({
+                    "scenario": "correction",
+                    "claim_kinds": ("asserted",)})
+                corrected = True
+                tool_span.attributes.update({
+                    "corrected": True,
+                    "haru.legacy_simulated": True,
+                    "memory_records": len(legacy_sink)})
+                run.attributes.update({"admitted": True})
+    return {
+        "conversation_id": conversation_id,
+        "mode": mode,
+        "turns": turns,
+        "corrected": corrected,
+        "memory_stats": memory.stats(),
+        "legacy_records": len(legacy_sink),
+    }
+
+
+def _p95(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    rank = max(1, -(-95 * len(ordered) // 100))
+    return ordered[min(rank, len(ordered)) - 1]
+
+
+def benchmark(runs: int = 20,
+              mode: str = "fixed") -> dict[str, Any]:
+    """Latency + outcome stats over the extended set.
+
+    Local sink only (no Sentry traffic).  Also quantifies the
+    duplicate recompute the traces exposed: the standalone
+    gate span and the admission gate both recompute, so their
+    combined share is the wasted-work candidate; the
+    independent checker share is the price of the fix.
+    """
+    step_ms: dict[str, list[float]] = {}
+    total_ms: list[float] = []
+    correct = 0
+    total = 0
+    false_facts = 0
+    for _ in range(runs):
+        tracer = Tracer(dsn="")
+        results = run_extended(tracer, mode=mode)
+        for root in tracer.roots:
+            total_ms.append(root.duration_ms)
+            for child in root.children:
+                step_ms.setdefault(
+                    child.name, []).append(child.duration_ms)
+        for result, (_name, _text, expected) in zip(
+                results, EXTENDED_SCENARIOS):
+            total += 1
+            correct += result.outcome == expected
+            false_facts += (
+                result.outcome == "fact"
+                and expected != "fact")
+    steps = {
+        name: {
+            "mean_ms": round(sum(v) / len(v), 3),
+            "p95_ms": round(_p95(v), 3),
+            "n": len(v),
+        }
+        for name, v in sorted(step_ms.items())}
+    mean_total = sum(total_ms) / len(total_ms) if total_ms else 0
+    gate_mean = steps.get("validation gate", {}).get(
+        "mean_ms", 0.0)
+    admit_mean = steps.get("memory admit", {}).get(
+        "mean_ms", 0.0)
+    checker_mean = steps.get("independent checker", {}).get(
+        "mean_ms", 0.0)
+    return {
+        "mode": mode,
+        "runs": runs,
+        "scenarios_per_run": len(EXTENDED_SCENARIOS),
+        "total_runs": total,
+        "outcome_accuracy": (
+            round(correct / total, 4) if total else 0.0),
+        "false_fact_admissions": false_facts,
+        "mean_total_ms": round(mean_total, 3),
+        "p95_total_ms": round(_p95(total_ms), 3),
+        "steps": steps,
+        "duplicate_recompute_share": (
+            round((gate_mean + admit_mean) / mean_total, 4)
+            if mean_total else 0.0),
+        "checker_share": (
+            round(checker_mean / mean_total, 4)
+            if mean_total else 0.0),
+    }
