@@ -1,0 +1,611 @@
+{
+  "silver": {
+    "real_sentences": 332,
+    "silver_real": 143,
+    "teacher_abstain_real": 189,
+    "synth_sentences": 2500,
+    "silver_synth": 2090,
+    "teacher_abstain_synth": 410,
+    "silver_asserted_precision_vs_synth_gold": 1.0,
+    "audit_gold_to_silver": {
+      "asserted->asserted": 883,
+      "conditional->conditional": 261,
+      "wish->hearsay": 87,
+      "negation->negation": 475,
+      "hearsay->hearsay": 234,
+      "wish->wish": 150
+    },
+    "silver_real_modality": {
+      "negation": 90,
+      "conditional": 13,
+      "asserted": 40
+    },
+    "silver_synth_modality": {
+      "asserted": 883,
+      "conditional": 261,
+      "hearsay": 321,
+      "negation": 475,
+      "wish": 150
+    }
+  },
+  "systems": {
+    "rule_teacher": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.715,
+        "recovery": "28/135",
+        "recovery_rate": 0.207,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.7,
+        "recovery": "8/12",
+        "recovery_rate": 0.667,
+        "forbidden": "3/28",
+        "forbidden_rate": 0.107,
+        "confident_errors": 3,
+        "abstain": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.333,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "8/30",
+        "forbidden_rate": 0.267,
+        "confident_errors": 8,
+        "abstain": 0
+      }
+    },
+    "a_template:learned": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.61,
+        "recovery": "23/135",
+        "recovery_rate": 0.17,
+        "forbidden": "19/265",
+        "forbidden_rate": 0.072,
+        "confident_errors": 19,
+        "abstain": 40,
+        "asserted_preds": 103
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.4,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 0,
+        "abstain": 2,
+        "asserted_preds": 1
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.567,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "2/30",
+        "forbidden_rate": 0.067,
+        "confident_errors": 1,
+        "abstain": 1,
+        "asserted_preds": 2
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "a_template:hybrid": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.61,
+        "recovery": "23/135",
+        "recovery_rate": 0.17,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 64,
+        "asserted_preds": 79
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.4,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 0,
+        "abstain": 2,
+        "asserted_preds": 1
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.567,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "2/30",
+        "forbidden_rate": 0.067,
+        "confident_errors": 1,
+        "abstain": 1,
+        "asserted_preds": 2
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "b_silver_real:learned": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.158,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 10,
+        "asserted_preds": 4
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.15,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.167,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "b_silver_real:hybrid": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.158,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 10,
+        "asserted_preds": 4
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.15,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.167,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "c_silver_all:learned": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.642,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 8,
+        "asserted_preds": 57
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.4,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 3,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.4,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 1
+      }
+    },
+    "c_silver_all:hybrid": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.642,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 8,
+        "asserted_preds": 57
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.4,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 3,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.4,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 1
+      }
+    },
+    "d_silver+boundary:learned": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.662,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 18,
+        "asserted_preds": 57
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.45,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.733,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "d_silver+boundary:hybrid": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.662,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 18,
+        "asserted_preds": 57
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.45,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.733,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "e_silver+boundary+hand:learned": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.662,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 6,
+        "asserted_preds": 57
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 1.0,
+        "recovery": "10/12",
+        "recovery_rate": 0.833,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 12
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.733,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "e_silver+boundary+hand:hybrid": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.662,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 6,
+        "asserted_preds": 57
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.975,
+        "recovery": "10/12",
+        "recovery_rate": 0.833,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 11
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.733,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "f_silver+template:learned": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.802,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 12,
+        "asserted_preds": 85
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.5,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 3,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.567,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 5,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "f_silver+template:hybrid": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.802,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 12,
+        "asserted_preds": 85
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.5,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 3,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.567,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 5,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 0
+      }
+    },
+    "g_silver+template+boundary:learned": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.81,
+        "recovery": "2/135",
+        "recovery_rate": 0.015,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 13,
+        "asserted_preds": 83
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.475,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.8,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 1
+      }
+    },
+    "g_silver+template+boundary:hybrid": {
+      "unseen_template": {
+        "n": 400,
+        "modality_acc": 0.81,
+        "recovery": "2/135",
+        "recovery_rate": 0.015,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 13,
+        "asserted_preds": 83
+      },
+      "hand40": {
+        "n": 40,
+        "modality_acc": 0.475,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 0
+      },
+      "boundary_test30": {
+        "n": 30,
+        "modality_acc": 0.8,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 0
+      },
+      "teacher_wrong_boundary": {
+        "teacher_wrong": 20,
+        "student_same_call": 1
+      }
+    }
+  }
+}

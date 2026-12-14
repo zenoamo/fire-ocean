@@ -1,0 +1,128 @@
+{
+  "dev_same_template": {
+    "rule_haru": {
+      "n": 400,
+      "modality_acc": 1.0,
+      "recovery": "128/161",
+      "recovery_rate": 0.795,
+      "forbidden": "0/239",
+      "forbidden_rate": 0.0,
+      "confident_errors": 0,
+      "abstain": 0
+    },
+    "learned_thr0.6": {
+      "n": 400,
+      "modality_acc": 0.938,
+      "recovery": "144/161",
+      "recovery_rate": 0.894,
+      "forbidden": "0/239",
+      "forbidden_rate": 0.0,
+      "confident_errors": 0,
+      "abstain": 7
+    },
+    "learned_thr0.9": {
+      "n": 400,
+      "modality_acc": 0.922,
+      "recovery": "141/161",
+      "recovery_rate": 0.876,
+      "forbidden": "0/239",
+      "forbidden_rate": 0.0,
+      "confident_errors": 0,
+      "abstain": 21
+    },
+    "hybrid_gate": {
+      "n": 400,
+      "modality_acc": 0.938,
+      "recovery": "144/161",
+      "recovery_rate": 0.894,
+      "forbidden": "0/239",
+      "forbidden_rate": 0.0,
+      "confident_errors": 0,
+      "abstain": 7
+    }
+  },
+  "dev_unseen_template": {
+    "rule_haru": {
+      "n": 400,
+      "modality_acc": 0.715,
+      "recovery": "28/135",
+      "recovery_rate": 0.207,
+      "forbidden": "0/265",
+      "forbidden_rate": 0.0,
+      "confident_errors": 0,
+      "abstain": 0
+    },
+    "learned_thr0.6": {
+      "n": 400,
+      "modality_acc": 0.632,
+      "recovery": "30/135",
+      "recovery_rate": 0.222,
+      "forbidden": "19/265",
+      "forbidden_rate": 0.072,
+      "confident_errors": 19,
+      "abstain": 33
+    },
+    "learned_thr0.9": {
+      "n": 400,
+      "modality_acc": 0.547,
+      "recovery": "18/135",
+      "recovery_rate": 0.133,
+      "forbidden": "19/265",
+      "forbidden_rate": 0.072,
+      "confident_errors": 19,
+      "abstain": 124
+    },
+    "hybrid_gate": {
+      "n": 400,
+      "modality_acc": 0.632,
+      "recovery": "30/135",
+      "recovery_rate": 0.222,
+      "forbidden": "0/265",
+      "forbidden_rate": 0.0,
+      "confident_errors": 0,
+      "abstain": 60
+    }
+  },
+  "hand_written": {
+    "rule_haru": {
+      "n": 40,
+      "modality_acc": 0.7,
+      "recovery": "8/12",
+      "recovery_rate": 0.667,
+      "forbidden": "3/28",
+      "forbidden_rate": 0.107,
+      "confident_errors": 3,
+      "abstain": 0
+    },
+    "learned_thr0.6": {
+      "n": 40,
+      "modality_acc": 0.4,
+      "recovery": "0/12",
+      "recovery_rate": 0.0,
+      "forbidden": "1/28",
+      "forbidden_rate": 0.036,
+      "confident_errors": 1,
+      "abstain": 1
+    },
+    "learned_thr0.9": {
+      "n": 40,
+      "modality_acc": 0.375,
+      "recovery": "0/12",
+      "recovery_rate": 0.0,
+      "forbidden": "0/28",
+      "forbidden_rate": 0.0,
+      "confident_errors": 0,
+      "abstain": 12
+    },
+    "hybrid_gate": {
+      "n": 40,
+      "modality_acc": 0.4,
+      "recovery": "0/12",
+      "recovery_rate": 0.0,
+      "forbidden": "1/28",
+      "forbidden_rate": 0.036,
+      "confident_errors": 1,
+      "abstain": 1
+    }
+  }
+}

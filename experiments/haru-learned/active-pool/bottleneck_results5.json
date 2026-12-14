@@ -1,0 +1,74 @@
+{
+ "baseline": {
+  "cv_forbidden": 4,
+  "unseen": "54/135",
+  "unseen_forb": "0/265",
+  "hand": "5/12",
+  "hand_forb": "1/28",
+  "cond_pred_patternFP": 0.773,
+  "cond_pred_teacher_cond": 0.784
+ },
+ "aug x20": {
+  "cv_forbidden": 0,
+  "unseen": "53/135",
+  "unseen_forb": "0/265",
+  "hand": "6/12",
+  "hand_forb": "1/28",
+  "cond_pred_patternFP": 0.773,
+  "cond_pred_teacher_cond": 0.79
+ },
+ "excl only": {
+  "cv_forbidden": 4,
+  "unseen": "53/135",
+  "unseen_forb": "0/265",
+  "hand": "5/12",
+  "hand_forb": "1/28",
+  "cond_pred_patternFP": 0.568,
+  "cond_pred_teacher_cond": 0.732
+ },
+ "aug x20 + excl": {
+  "cv_forbidden": 0,
+  "unseen": "52/135",
+  "unseen_forb": "0/265",
+  "hand": "5/12",
+  "hand_forb": "1/28",
+  "cond_pred_patternFP": 0.591,
+  "cond_pred_teacher_cond": 0.739
+ },
+ "prev0.5 aug x20 excl": {
+  "cv_forbidden": 0,
+  "unseen": "54/135",
+  "unseen_forb": "0/265",
+  "hand": "6/12",
+  "hand_forb": "1/28",
+  "cond_pred_patternFP": 0.576,
+  "cond_pred_teacher_cond": 0.728
+ },
+ "prev0.25 aug x20 excl": {
+  "cv_forbidden": 0,
+  "unseen": "55/135",
+  "unseen_forb": "0/265",
+  "hand": "7/12",
+  "hand_forb": "1/28",
+  "cond_pred_patternFP": 0.545,
+  "cond_pred_teacher_cond": 0.718
+ },
+ "prev0.5 bw20 aug x20 excl": {
+  "cv_forbidden": 0,
+  "unseen": "53/135",
+  "unseen_forb": "0/265",
+  "hand": "6/12",
+  "hand_forb": "1/28",
+  "cond_pred_patternFP": 0.553,
+  "cond_pred_teacher_cond": 0.72
+ },
+ "prev0.5 aug x5 excl": {
+  "cv_forbidden": 0,
+  "unseen": "54/135",
+  "unseen_forb": "0/265",
+  "hand": "5/12",
+  "hand_forb": "1/28",
+  "cond_pred_patternFP": 0.576,
+  "cond_pred_teacher_cond": 0.728
+ }
+}

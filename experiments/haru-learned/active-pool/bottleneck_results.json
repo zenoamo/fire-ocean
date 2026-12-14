@@ -1,0 +1,65 @@
+{
+ "baseline": {
+  "cv_forbidden": 4,
+  "unseen": "54/135",
+  "unseen_forb": "0/265",
+  "hand": "5/12",
+  "hand_forb": "1/28",
+  "held_cond_pred_on_patternFP": 0.773,
+  "held_cond_pred_on_all_teacher_cond": 0.784
+ },
+ "aug x5": {
+  "cv_forbidden": 0,
+  "unseen": "53/135",
+  "unseen_forb": "0/265",
+  "hand": "5/12",
+  "hand_forb": "1/28",
+  "held_cond_pred_on_patternFP": 0.773,
+  "held_cond_pred_on_all_teacher_cond": 0.79
+ },
+ "aug x20": {
+  "cv_forbidden": 0,
+  "unseen": "53/135",
+  "unseen_forb": "0/265",
+  "hand": "6/12",
+  "hand_forb": "1/28",
+  "held_cond_pred_on_patternFP": 0.773,
+  "held_cond_pred_on_all_teacher_cond": 0.79
+ },
+ "condFP x5": {
+  "cv_forbidden": 0,
+  "unseen": "36/135",
+  "unseen_forb": "0/265",
+  "hand": "2/12",
+  "hand_forb": "1/28",
+  "held_cond_pred_on_patternFP": 0.598,
+  "held_cond_pred_on_all_teacher_cond": 0.727
+ },
+ "aug x5 + condFP x5": {
+  "cv_forbidden": 0,
+  "unseen": "33/135",
+  "unseen_forb": "0/265",
+  "hand": "2/12",
+  "hand_forb": "1/28",
+  "held_cond_pred_on_patternFP": 0.606,
+  "held_cond_pred_on_all_teacher_cond": 0.729
+ },
+ "aug x20 + condFP x5 (mixed w approx)": {
+  "cv_forbidden": 0,
+  "unseen": "27/135",
+  "unseen_forb": "0/265",
+  "hand": "2/12",
+  "hand_forb": "1/28",
+  "held_cond_pred_on_patternFP": 0.644,
+  "held_cond_pred_on_all_teacher_cond": 0.751
+ },
+ "prev0.5 bw20 aug x5 condFP x5": {
+  "cv_forbidden": 0,
+  "unseen": "37/135",
+  "unseen_forb": "0/265",
+  "hand": "2/12",
+  "hand_forb": "1/28",
+  "held_cond_pred_on_patternFP": 0.538,
+  "held_cond_pred_on_all_teacher_cond": 0.703
+ }
+}

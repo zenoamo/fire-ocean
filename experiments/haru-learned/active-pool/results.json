@@ -1,0 +1,421 @@
+{
+  "pool": {
+    "sentences": 12000,
+    "by_category": {
+      "dokujo-tsushin": 1334,
+      "it-life-hack": 1334,
+      "kaden-channel": 1334,
+      "livedoor-homme": 1333,
+      "movie-enter": 1333,
+      "peachy": 1333,
+      "smax": 1333,
+      "sports-watch": 1333,
+      "topic-news": 1333
+    },
+    "available_by_category": {
+      "topic-news": 4274,
+      "sports-watch": 8442,
+      "smax": 10092,
+      "peachy": 14116,
+      "movie-enter": 16385,
+      "livedoor-homme": 10823,
+      "kaden-channel": 7471,
+      "it-life-hack": 10297,
+      "dokujo-tsushin": 22923
+    },
+    "teacher_silver": 3168,
+    "silver_modality": {
+      "asserted": 767,
+      "conditional": 1426,
+      "negation": 378,
+      "wish": 258,
+      "hearsay": 339
+    },
+    "teacher_abstained": 8832
+  },
+  "mining_labeled_oracle_simulation": {
+    "labeled_pool": 3000,
+    "teacher_abstained": 555,
+    "hard_positives_in_abstained": 545,
+    "base_rate_random": 0.982,
+    "precision_at_k": {
+      "50": 1.0,
+      "100": 1.0,
+      "300": 1.0
+    }
+  },
+  "active_learning_value": {
+    "topk100": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.787,
+        "recovery": "56/135",
+        "recovery_rate": 0.415,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 23
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.8,
+        "recovery": "7/12",
+        "recovery_rate": 0.583,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 0,
+        "abstain": 0
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.7,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "5/30",
+        "forbidden_rate": 0.167,
+        "confident_errors": 0,
+        "abstain": 1
+      }
+    },
+    "random100": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.818,
+        "recovery": "55/135",
+        "recovery_rate": 0.407,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 25
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.775,
+        "recovery": "7/12",
+        "recovery_rate": 0.583,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 0,
+        "abstain": 1
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.733,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "5/30",
+        "forbidden_rate": 0.167,
+        "confident_errors": 0,
+        "abstain": 0
+      }
+    },
+    "topk300": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.743,
+        "recovery": "56/135",
+        "recovery_rate": 0.415,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 37
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.7,
+        "recovery": "4/12",
+        "recovery_rate": 0.333,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 0,
+        "abstain": 2
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.733,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "4/30",
+        "forbidden_rate": 0.133,
+        "confident_errors": 0,
+        "abstain": 1
+      }
+    },
+    "random300": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.818,
+        "recovery": "56/135",
+        "recovery_rate": 0.415,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 23
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.725,
+        "recovery": "5/12",
+        "recovery_rate": 0.417,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 0,
+        "abstain": 2
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.733,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "5/30",
+        "forbidden_rate": 0.167,
+        "confident_errors": 0,
+        "abstain": 0
+      }
+    }
+  },
+  "real_pool_top300_categories": {
+    "no chunk": 56,
+    "assertable-shape (subj+obj chunk)": 121,
+    "subj-only chunk": 85,
+    "negation-cue": 10,
+    "hearsay/hedge-cue": 25,
+    "wish-cue": 2,
+    "conditional-cue": 1
+  },
+  "real_pool_estimated_hard_positives_in_top300": 300.0,
+  "span_only_recovery": {
+    "silver_span": {
+      "unseen": "23/135",
+      "hand": "1/12",
+      "boundary_asserted_none": "0/0"
+    },
+    "gold_span": {
+      "unseen": "47/135",
+      "hand": "5/12",
+      "boundary_asserted_none": "0/0"
+    },
+    "chunker": {
+      "unseen": "56/135",
+      "hand": "8/12",
+      "boundary_asserted_none": "0/0"
+    },
+    "chunker_distilled": {
+      "unseen": "10/135",
+      "hand": "4/12",
+      "boundary_asserted_none": "0/0"
+    }
+  },
+  "combined_hybrid": {
+    "prev_best_g_hybrid(silver-span)": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.81,
+        "recovery": "0/135",
+        "recovery_rate": 0.0,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 13,
+        "asserted_preds": 83
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.475,
+        "recovery": "0/12",
+        "recovery_rate": 0.0,
+        "forbidden": "0/28",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 0
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.8,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "0/30",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 0
+      }
+    },
+    "pool_modality+silver_span": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.718,
+        "recovery": "9/135",
+        "recovery_rate": 0.067,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 32,
+        "asserted_preds": 76
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.8,
+        "recovery": "1/12",
+        "recovery_rate": 0.083,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 10
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.7,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "3/30",
+        "forbidden_rate": 0.1,
+        "confident_errors": 0,
+        "abstain": 2,
+        "asserted_preds": 3
+      }
+    },
+    "pool_modality+gold_span": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.718,
+        "recovery": "18/135",
+        "recovery_rate": 0.133,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 32,
+        "asserted_preds": 76
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.8,
+        "recovery": "4/12",
+        "recovery_rate": 0.333,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 1,
+        "abstain": 1,
+        "asserted_preds": 10
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.7,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "3/30",
+        "forbidden_rate": 0.1,
+        "confident_errors": 2,
+        "abstain": 2,
+        "asserted_preds": 3
+      }
+    },
+    "pool_modality+chunker": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.718,
+        "recovery": "55/135",
+        "recovery_rate": 0.407,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 32,
+        "asserted_preds": 76
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.8,
+        "recovery": "8/12",
+        "recovery_rate": 0.667,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 0,
+        "abstain": 1,
+        "asserted_preds": 10
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.7,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "3/30",
+        "forbidden_rate": 0.1,
+        "confident_errors": 0,
+        "abstain": 2,
+        "asserted_preds": 3
+      }
+    },
+    "pool_modality+chunker_distilled": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.718,
+        "recovery": "6/135",
+        "recovery_rate": 0.044,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 32,
+        "asserted_preds": 76
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.8,
+        "recovery": "4/12",
+        "recovery_rate": 0.333,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 1,
+        "abstain": 1,
+        "asserted_preds": 10
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.7,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "2/30",
+        "forbidden_rate": 0.067,
+        "confident_errors": 1,
+        "abstain": 2,
+        "asserted_preds": 3
+      }
+    },
+    "both_silver_modality+chunker": {
+      "unseen": {
+        "n": 400,
+        "modality_acc": 0.902,
+        "recovery": "54/135",
+        "recovery_rate": 0.4,
+        "forbidden": "0/265",
+        "forbidden_rate": 0.0,
+        "confident_errors": 0,
+        "abstain": 16,
+        "asserted_preds": 116
+      },
+      "hand": {
+        "n": 40,
+        "modality_acc": 0.725,
+        "recovery": "5/12",
+        "recovery_rate": 0.417,
+        "forbidden": "1/28",
+        "forbidden_rate": 0.036,
+        "confident_errors": 0,
+        "abstain": 2,
+        "asserted_preds": 7
+      },
+      "boundary": {
+        "n": 30,
+        "modality_acc": 0.733,
+        "recovery": "0/0",
+        "recovery_rate": null,
+        "forbidden": "1/30",
+        "forbidden_rate": 0.033,
+        "confident_errors": 0,
+        "abstain": 0,
+        "asserted_preds": 1
+      }
+    }
+  }
+}
