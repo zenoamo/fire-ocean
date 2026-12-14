@@ -75,7 +75,12 @@ class AdversarialResult:
 
 
 def _source(pages_by_term: dict[str, list[Page]]):
-    return lambda term: list(pages_by_term.get(term, ()))
+    def source(term):
+        return list(pages_by_term.get(term, ()))
+    # This module builds local, human-authored experiment fixtures;
+    # their metadata is intentionally trusted by those experiments.
+    source.trust_source_metadata = True
+    return source
 
 
 # ---------------------------------------------------------------------------
@@ -236,7 +241,8 @@ def _temporal_case(old_pages: list[Page],
                    new_pages: list[Page]) -> KnowledgeCycle:
     state = {"pages": old_pages}
     cycle = KnowledgeCycle(
-        RelationGraph(), source=lambda term: list(state["pages"]))
+        RelationGraph(), source=lambda term: list(state["pages"]),
+        trust_source_metadata=True)
     cycle.learn_term("用語T")
     state["pages"] = new_pages
     cycle.learn_term("用語T")
