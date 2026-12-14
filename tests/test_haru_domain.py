@@ -12,13 +12,13 @@ asserts and the checker had no category for.  The mechanism
 is entity-agnostic (no domain wordlists): position-aware
 clause-final modality cues in ``haru_independent`` only.
 
-The one remaining false pass is documented, not hidden:
-金利が上がれば株価は下がる (verb stem 上が + れば, no comma)
-is asserted by the language layer and the independent
-conditional rule shares the same host exclusion (が before
-れば is treated as a particle, not a verb stem), so neither
-grammar sees the conditional.  That is a separate mechanism
-from non-actualised modality and is left as a known failure.
+The last false pass, 金利が上がれば株価は下がる (verb stem
+上が + れば, no comma), was a conditional-host blind spot
+shared by both grammars: が before れば was treated as a
+particle, not a verb stem.  Host morphology (stem + e-row +
+ば, んだら, なら/ならば, quotative-aware と) is now matched
+in both implementations independently; see
+tests/test_haru_conditional_host.py.  False passes: 0/40.
 """
 
 import hashlib
@@ -86,15 +86,13 @@ def test_domain_eval_false_pass_and_reject():
     assert result["n"] == 80
     assert result["fn"] == 0
     assert result["recall"] == 1.0
-    # 11 -> 1 false passes; the survivor is the documented
-    # clause-internal がれば conditional (see module docstring).
-    assert result["fp"] == 1
-    assert [r["text"] for r in result["false_passes"]] == [
-        "金利が上がれば株価は下がる。"]
+    # 11 -> 1 (non-actualised modality) -> 0 false passes
+    # (conditional-host morphology; see module docstring).
+    assert result["fp"] == 0
+    assert result["false_passes"] == []
     for domain, summary in result["by_domain"].items():
         assert summary["fn"] == 0, domain
-        assert summary["fp"] == (1 if domain == "finance"
-                                 else 0), domain
+        assert summary["fp"] == 0, domain
 
 
 # -- Non-actualised modality: crafted asserted claims FAIL -------------------

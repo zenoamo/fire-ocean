@@ -60,9 +60,19 @@ checker: **non-actualised modality** — obligation
 （予定だ / つもりだ / 見込みだ / 見通しだ), attributed
 assessment （とされる / とみられる). Entity-agnostic, no
 domain wordlists; 予定表は壁にある / 結果は予想外だ stay
-plain. Remaining: 金利が上がれば株価は下がる (conditional
-host disambiguation, が before れば read as particle) —
-documented, asserted as sole FP in tests.
+plain. Remaining then: 金利が上がれば株価は下がる
+(conditional host disambiguation, が before れば read as
+particle). Resolved in a follow-up: both grammars now match
+conditional host morphology independently (stem + e-row + ば
+— 行けば/読めば as well as 上がれば/見れば/すれば/来れば —,
+たら, んだら, なら/ならば, quotative-aware と so と発表した
+is not conditional), with lexical masks (たらこ/さよなら/
+はたらく) and consequent-shape validation. Anchored temporal
+たら/と (昨日行ったら店が閉まっていた) stays asserted;
+unanchored discovery and counterfactual のに stay held.
+Domain eval now FP 0/40, precision/recall 1.0; 72-case and
+prose evals unchanged. See
+`tests/test_haru_conditional_host.py`.
 
 ## Wall 3 — scalability
 

@@ -104,7 +104,13 @@ HEARSAY_CUES = ("によると", "と言った", "と言っていた", "と話し
 SPECULATION_ADVERBS = ("おそらく", "恐らく", "たぶん", "多分",
                        "もしかすると", "もしかしたら",
                        "ひょっとすると", "ひょっとしたら",
-                       "きっと")
+                       "きっと",
+                       # Hypothetical-projection frames: the
+                       # consequent is a forecast, not an
+                       # asserted event (このままでは支配されて
+                       # しまう), even with no かも/だろう.
+                       "このままでは", "このままいくと",
+                       "この調子では")
 MODALITY_CUES = SPECULATION_ADVERBS + (
                  "かもしれない", "かもしれません", "だろう", "でしょう",
                  "はずだ", "はずです", "と思う", "と思われる",
@@ -141,11 +147,51 @@ OPINION_CUES = (
     "綺麗", "きれい", "優し",
     # blame / negative evaluation / emotion
     "ひど", "酷い", "最悪", "残念", "つまらない", "悲し",
-    "寂し", "不振", "不思議", "ダメ", "駄目",
+    "寂し", "不振", "不思議", "ダメ", "駄目", "煩わし",
+    "感極ま",
+    # utility / recommendation / importance evaluation:
+    # この道具は便利だ / おすすめだ / 会議は重要だ judge the
+    # subject; the same words inside the subject phrase with
+    # a factual main predicate stay asserted via the zone
+    # restriction (重要な会議は明日開かれる / おすすめの店は
+    # 駅前だ).
+    "効率的", "便利", "おすすめ", "お薦め", "オススメ",
+    "推奨", "重要", "大切", "不可欠", "魅力的",
     # stance nouns / verbs (opinion as the predicate itself)
     "主観", "意見", "感想", "見解",
     "感じます", "感じました", "気がします", "気がする",
     "思います", "思いました",
+)
+# Ambiguous evaluation nouns: subjective only as the
+# predicate head (人気だ / 話題の映画だ / 魅力がある), not
+# inside a measured/compound subject or an event predicate.
+# 人気投票の結果は田中が1位だ and 注目度は3倍だ keep the
+# noun before the topic は, outside the predicate zone;
+# 話題となった / 注目を浴びている are events that happened,
+# so the copula/の-head patterns below deliberately do not
+# match となった / を浴びる / を集める.  Necessity and
+# obligation predicates (必要になる / べきだ) are normative
+# judgements, held like opinion; quantified necessity keeps
+# the noun in the subject phrase (必要な量は16gだ).
+# Degree-marked 使える (本当に使える) is a usability
+# judgement; bare capability (この券は明日使える) is not.
+OPINION_PATTERNS = (
+    r"人気(?:だ|です|だった|でした|である|がある|があります"
+    r"|の(?!(?:投票|ランキング|順位|結果|調査|度|[0-9０-９])))",
+    r"注目(?:だ|です|だった|でした|である|の的|度が高い"
+    r"|度も高い)",
+    r"話題(?:だ|です|だった|でした|である"
+    r"|の(?!(?:投票|ランキング|順位|結果|調査|[0-9０-９])))",
+    r"魅力(?:だ|です|だった|でした|である|がある|があります"
+    r"|にあふれ|に溢れ|満載|たっぷり)",
+    r"期待(?:できる|できそう|だ|です|だった|でした|である"
+    r"|の(?!(?:投票|ランキング|順位|結果|調査|度|[0-9０-９])))",
+    r"必要(?:だ|です|だった|でした|である|がある|があります"
+    r"|になる|になります|になって|となった|となる)",
+    r"べき(?:だ|です|だった|でした|である|ではない"
+    r"|ではありません|でない)?(?=$|、|が|けど|から|ので|よ|ね)",
+    r"(?:本当に|ほんとに|よく|かなり|とても|すごく|実に"
+    r"|意外と)使える",
 )
 # Figurative (simile) markers.  Purpose ように
 # (泳げるように練習した) is not a simile marker here; only
@@ -255,7 +301,11 @@ FICTION_FRAMINGS = ("物語の世界では", "物語の中では", "物語の中
                     "映画では", "劇中では", "劇中で",
                     "夢の中では", "夢の中で", "作中では",
                     "フィクションでは")
-CONDITION_CUES = ("場合", "たら", "れば", "なら")
+# Literal conditional cues; the godan ば-form (行けば/読めば)
+# and んだら (読んだら) are morphological patterns matched in
+# condition_cue_in, not literal substrings.
+CONDITION_CUES = ("場合", "たら", "だら", "れば", "なら",
+                  "ならば")
 IMPERATIVE_CUES = ("ください", "下さい", "なさい", "てくれ",
                    "てちょうだい", "て頂戴")
 # Negation cues, longest first so なかった wins over ない.
@@ -464,6 +514,21 @@ def hearsay_cues_in(text: str) -> list[str]:
         r"書いている|書いた|述べた)", text)
     if quote and quote.group() not in cues:
         cues.append(quote.group())
+    # Reported-content nominal predicate: 〜したという
+    # ニュースだ / 報道だ attributes the content to a report,
+    # and 〜のだということです is a reported summary.  The
+    # copula is required, so an event noun stays asserted
+    # (煙が出たという騒ぎがあった = a commotion occurred)
+    # and ということは… (that means…) does not match.
+    for pattern in (
+            r"という(?:ニュース|報道|話|噂|うわさ|情報|発表|報告)"
+            r"(?:だ|です|だった|でした|である)"
+            r"(?:よ|ね)?(?:が|けど)?$",
+            r"ということ(?:だ|です|だった|でした|である)"
+            r"(?:よ|ね)?(?:が|けど)?$"):
+        match = re.search(pattern, text)
+        if match and match.group() not in cues:
+            cues.append(match.group())
     return cues
 
 
@@ -658,55 +723,206 @@ def opinion_cues_in(text: str) -> list[str]:
                     cue + r"(?:です|だ|だった|でした|である|よ|ね)?$",
                     zone):
                 cues.append(cue)
+        elif cue == "最高":
+            # Measured superlative is a fact (気温は最高35度だ);
+            # bare 最高だ / 最高の味だ is evaluation.
+            if re.search(r"最高(?![0-9０-９])", zone):
+                cues.append(cue)
         elif cue in zone:
             cues.append(cue)
+    for pattern in OPINION_PATTERNS:
+        match = re.search(pattern, zone)
+        if match and match.group() not in cues:
+            cues.append(match.group())
     return cues
 
 
 _CONDITION_AFTER_PARTICLES = "をがはとへにもで"
 
+# Words that merely contain a conditional-looking substring:
+# たらこ/たらい/みたらし (food), はたらく (働く in kana),
+# あたらしい (新しい in kana), たらたら (adverb), さよなら,
+# ならい事, ならず者.  Masked length-preservingly before the
+# morphological scan; はたらけば still matches as 〇〇〇けば.
+_CONDITION_LEXICAL = (
+    "たらこ", "たらい", "みたらし", "はたら", "あたらし",
+    "たらたら", "さよなら", "ならい事", "ならず者")
+
+# Explicit past-time anchors.  たら/だら/と with such an
+# anchor in the antecedent and a past consequent is the
+# realised temporal reading (昨日行ったら店が閉まっていた:
+# went, and found it closed), asserted as fact.  Without an
+# anchor the same surface stays conditional (扉を開けたら猫が
+# いた): cue grammar cannot separate discovery from
+# hypothetical, and held is the safe side.  Counterfactual
+# tails (のに/だろう/はず/よかった) block the exemption even
+# with an anchor (昨日行ったら会えたのに stays held).
+_PAST_TIME_ANCHORS = (
+    "一昨日", "昨日", "昨夜", "今朝", "先週", "先月", "去年",
+    "昨年", "さっき", "先ほど", "この前", "きのう", "ゆうべ",
+    "けさ", "おととい")
+_COUNTERFACTUAL_MARKERS = (
+    "のに", "だろう", "でしょう", "はず", "かもしれない",
+    "よかった", "良かった")
+
+
+def _consequent_ok(after: str) -> bool:
+    """True if ``after`` can start a conditional consequent.
+
+    A consequent cannot start with a case/topic particle or a
+    copula; that shape means the cue-looking substring is a
+    noun (たらを食べた, 手羽は美味しい, 奈良に行く, 昼はそばだ
+    is not ば-form at all).  Empty (trailing fragment 雨が
+    降れば。) and 、-initial consequents are accepted.
+    """
+    if not after or after[0] == "、":
+        return True
+    if after[0] in _CONDITION_AFTER_PARTICLES:
+        return False
+    if after.startswith(("です", "だった", "である", "でした",
+                         "まで")):
+        return False
+    if after in ("だ", "か") or after.startswith(
+            ("だ。", "だよ", "だね", "か。", "か？")):
+        return False
+    # Particle から, but not the noun からだ (体 in kana).
+    if after.startswith("から") and not after.startswith("からだ"):
+        return False
+    return True
+
+
+def _realised_temporal(text: str, cue_start: int,
+                       cue_end: int) -> bool:
+    """Anchored past たら/だら/と: temporal, not hypothetical."""
+    antecedent = re.split(r"[。！？!?\n]", text[:cue_start])[-1]
+    if not any(anchor in antecedent
+               for anchor in _PAST_TIME_ANCHORS):
+        return False
+    consequent = text[cue_end:].lstrip("、")
+    if any(marker in consequent
+           for marker in _COUNTERFACTUAL_MARKERS):
+        return False
+    tail = consequent.rstrip("。！？!?").rstrip("よね")
+    return len(tail) >= 2 and tail.endswith(("た", "だ"))
+
 
 def condition_cue_in(text: str) -> Optional[tuple[str, int]]:
     """Earliest valid (condition cue, index), or ``None``.
 
-    たら/れば/なら are conditions only after a predicate stem
-    and before a consequent: たらこ (preceded by は, a noun)
-    and さよならを (followed by を, an object) do not trigger.
+    Host morphology, not a particle blacklist.  The old rule
+    rejected a cue whose preceding kana was a particle
+    (はがをにへとでも), but that kana is often the verb stem
+    itself: 上がれば (stem 上が + れば), とれば/でれば/にれば/
+    はれば/へれば/もれば in kana, ももなら/あになら (noun
+    hosts), でたら/にたら (ichidan kana stems).  Particle +
+    れば/たら is ungrammatical, so the host only needs a stem
+    character; lexical lookalikes are masked and the
+    consequent shape is validated instead (たらを/さよならを/
+    奈良に do not trigger).
+
+    The godan ば-form is e-row + ば, not literal れば:
+    行けば/読めば/話せば/買えば/待てば/死ねば/遊べば/泳げば
+    alongside ichidan/suru/kuru れば (見れば/食べれば/すれば/
+    来れば), adjective/negative ければ (高ければ/なければ).
+    んだら (読んだら/飲んだら) is the たら-form of む/ぶ/ぬ
+    godan verbs.  ならば is the formal なら variant.
     """
-    best: Optional[tuple[str, int]] = None
-    for cue in CONDITION_CUES:
-        idx = text.find(cue)
-        while idx >= 0:
-            before = text[idx - 1] if idx > 0 else ""
-            after = text[idx + len(cue):]
-            valid = idx > 0 and before not in "はがをにへとでも、"
-            if cue == "場合":
-                valid = valid and (not after
-                                   or after[0] in "、はに")
-            elif after and after[0] in _CONDITION_AFTER_PARTICLES:
-                valid = False
-            if valid:
-                if best is None or idx < best[1]:
-                    best = (cue, idx)
-                break
-            idx = text.find(cue, idx + 1)
-    # Predicate + と、 is a conditional/habitual connective
-    # (雨が降ると、家にいる), held like たら.  Quotative and
-    # comitative と follow nouns/quotes, not a dictionary-form
-    # predicate, and do not match.  A discovery scene
-    # (扉を開けると猫がいた) is held too: cue grammar cannot
-    # separate it from the habitual reading safely.
-    match = re.search(
-        r"(?:る|う|く|ぐ|す|つ|ぬ|ぶ|む)と"
-        r"(?!(?:言|思|聞|話|書|決め|約束|のこと|いい|き|時|"
-        r"ころ|も|は|して|いう|言う))", text)
-    if match and text[:match.end()].endswith("によると"):
-        match = None
-    if match:
-        idx = text.find("と", match.start())
-        if best is None or idx < best[1]:
-            best = ("と", idx)
-    return best
+    masked = text
+    for word in _CONDITION_LEXICAL:
+        masked = masked.replace(word, "〇" * len(word))
+    # (index, cue, end, temporal_exemptible)
+    candidates: list[tuple[int, str, int, bool]] = []
+
+    def add(idx: int, cue: str, exemptible: bool) -> None:
+        candidates.append((idx, cue, idx + len(cue), exemptible))
+
+    # 場合: noun/verb host, は/に/、 consequent marker.
+    idx = masked.find("場合")
+    while idx >= 0:
+        before = masked[idx - 1] if idx > 0 else ""
+        after = masked[idx + 2:]
+        if idx > 0 and before not in "はがをにへとでも、" \
+                and (not after or after[0] in "、はに"):
+            add(idx, "場合", False)
+            break
+        idx = masked.find("場合", idx + 1)
+
+    # ば-form: stem + e-row kana + ば + consequent.
+    for match in re.finditer(
+            r"([えけせてねへめれげぜでべ])ば", masked):
+        stem_at = match.start() - 1
+        if stem_at < 0 or masked[stem_at] in "、 \t　「『":
+            continue
+        if _consequent_ok(masked[match.end():]):
+            add(match.start(), match.group(), False)
+
+    # たら: past stem + ら.  Any stem kana (でたら/にたら
+    # included); lexical たら-words are masked above.
+    for match in re.finditer("たら", masked):
+        if match.start() == 0 \
+                or masked[match.start() - 1] in "、 \t　「『":
+            continue
+        if _consequent_ok(masked[match.end():]):
+            add(match.start(), "たら", True)
+
+    # だら: only after ん (読んだら); くだらない/だらだら
+    # have no ん host and never match.
+    for match in re.finditer("んだら", masked):
+        if _consequent_ok(masked[match.end():]):
+            add(match.start() + 1, "だら", True)
+
+    # ならば / なら: noun, dictionary-form, adjective and
+    # particle hosts (彼となら行く) are all conditional.
+    # ならう/ならった (習う in kana) is excluded by the
+    # う/っ consequent shape.
+    for match in re.finditer("ならば", masked):
+        if match.start() > 0 \
+                and masked[match.start() - 1] not in "、 \t　「『" \
+                and _consequent_ok(masked[match.end():]):
+            add(match.start(), "ならば", False)
+    for match in re.finditer("なら", masked):
+        after = masked[match.end():]
+        if after.startswith("ば"):
+            continue  # handled as ならば above
+        if match.start() == 0 \
+                or masked[match.start() - 1] in "、 \t　「『":
+            continue
+        if after.startswith(("う", "っ")):
+            continue
+        if _consequent_ok(after):
+            add(match.start(), "なら", False)
+
+    # Predicate + と is a conditional/habitual connective
+    # (雨が降ると家にいる, 高いと買わない, 学生だと割引が
+    # ある), held like たら.  Quotative と before a speech /
+    # thought / report verb (と言った, と発表した, と述べた,
+    # と主張した) is reported content, not a condition; the
+    # report-verb shapes are verb forms only, so a consequent
+    # noun (押すと発表が始まる) still counts.  Comitative /
+    # nominal と (とき/ところ/とは/とも) does not match.
+    for match in re.finditer(
+            r"[るうくぐすつぬぶむいだ]と"
+            r"(?!(?:言|思|聞|話|書|決め|約束|のこと|の噂|の話|"
+            r"の報告|の報道|の見方|の指摘|の声|いい|き|時|"
+            r"ころ|も|は|して|いう|言う|"
+            r"発表した|発表する|発表し|述べた|述べる|述べ|"
+            r"語った|語る|伝えた|伝える|示した|示す|"
+            r"主張した|主張する|指摘した|指摘する|"
+            r"説明した|説明する|回答した|回答する|"
+            r"答えた|答える|強調した|強調する|"
+            r"認めた|認める|考えた|考える|信じた|信じる|"
+            r"感じた|感じる|叫んだ|叫ぶ|明かした|"
+            r"明らかにした|明らかにする))", masked):
+        if masked[:match.end()].endswith("によると"):
+            continue
+        add(match.end() - 1, "と", True)
+
+    candidates.sort(key=lambda item: (item[0], -len(item[1])))
+    for idx, cue, end, exemptible in candidates:
+        if exemptible and _realised_temporal(masked, idx, end):
+            continue
+        return cue, idx
+    return None
 
 
 # What may follow a negation cue for the negation to scope
@@ -958,6 +1174,23 @@ def _internal_causal_cue(text: str) -> Optional[str]:
 
 def _is_fragment(text: str) -> bool:
     if len(text) <= 2:
+        return True
+    # Nominal-final も with no predicate (涙するファンの姿も。):
+    # a caption fragment, not a proposition.  Verb-final
+    # 彼も来た keeps its predicate and does not end in も.
+    if re.search(r"[一-龯ぁ-んァ-ヶー]も$", text):
+        return True
+    # Headline joining two mini-headlines with ・: a nominal-
+    # final first segment (写真展がスタート) plus a second
+    # segment with its own object (裏側を伝える), no topic は.
+    # A single proposition listing nouns (東京・大阪を結ぶ
+    # 路線が開通した) has no headline-nominal segment before
+    # the ・ and stays asserted.
+    if re.search(
+            r"^[^・は]{4,}が[^・]*?"
+            r"(?:スタート|開始|開催|発表|登場|決定|完成|発売"
+            r"|公開|開幕|閉幕|誕生|復活|引退|優勝|到達|出発"
+            r"|到着)・[^・]+を[^・]+$", text):
         return True
     has_particle = any(p in text for p in _PARTICLES)
     return not has_particle and not _PREDICATE_END.search(text)

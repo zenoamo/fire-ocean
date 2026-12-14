@@ -149,6 +149,77 @@ def test_fragment_is_unknown_and_retained():
     assert result.unknowns[0].span.text == "あの山"
 
 
+# --- opinion / evaluative predicates -----------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "この店は人気だ。",          # popularity as predicate head
+    "この映画は話題の作品だ。",
+    "この町は魅力がある。",
+    "新人は期待できる。",
+    "この店はおすすめだ。",      # recommendation
+    "会議は重要だ。",            # importance judgement
+    "この道具は便利だ。",        # utility judgement
+    "この道具は本当に使える。",  # degree-marked usability
+    "彼は行くべきだ。",          # normative
+    "補正することが必要になる。",  # general necessity
+    "この歌は最高だ。",
+    "結果は残念だった。",
+])
+def test_opinion_predicate_is_held(text):
+    result = analyze(text)
+    assert "asserted" not in kinds(result)
+    assert any(isinstance(c, UncertainClaim)
+               and c.reason == "opinion" for c in result.claims)
+
+
+@pytest.mark.parametrize("text", [
+    # Evaluative noun inside the subject phrase / measured
+    # predicate / event predicate: factual main predicate.
+    "人気投票の結果は田中が1位だ。",
+    "注目度は前年の3倍だ。",
+    "重要な会議は明日開かれる。",
+    "おすすめの店は駅前だ。",
+    "その発言は一躍話題となった。",
+    "彼女の投稿は注目を浴びている。",
+    "この券は明日使える。",      # bare capability, no degree
+    "気温は最高35度だ。",        # measured superlative
+    "必要な日焼け止めの量は16グラムだ。",
+    "彼は意見を聞いた。",        # opinion as object, factual event
+    "東京・大阪を結ぶ路線が開通した。",
+])
+def test_factual_predicate_with_evaluative_word_asserted(text):
+    assert kinds(analyze(text)) == ["asserted"]
+
+
+@pytest.mark.parametrize("text", [
+    "爆発したというニュースだ。",
+    "合意したという報道です。",
+    "同じ状況を作るのだということです。",
+])
+def test_reported_nominal_predicate_is_reported(text):
+    result = analyze(text)
+    assert kinds(result) == ["reported"]
+    assert isinstance(result.claims[0], ReportedClaim)
+
+
+def test_reported_event_noun_stays_asserted():
+    # という騒ぎがあった asserts a commotion occurred.
+    assert "asserted" in kinds(analyze("煙が出たという騒ぎがあった。"))
+
+
+def test_projection_frame_is_uncertain():
+    result = analyze("このままでは町が支配されてしまう。")
+    assert kinds(result) == ["uncertain"]
+    assert result.claims[0].reason == "modality"
+
+
+def test_headline_and_caption_fragments_not_asserted():
+    headline = analyze("若き写真家たちの写真展がスタート・現場の裏側を伝える！")
+    assert "asserted" not in kinds(headline)
+    caption = analyze("感極まって涙するファンの姿も。")
+    assert "asserted" not in kinds(caption)
+
+
 # --- relations ---------------------------------------------------------------
 
 def test_causal_connective_is_refused():

@@ -409,3 +409,47 @@ def test_gate_adversarial_asserted_hearsay_fails_independent():
     report = validate_language_result(text, _crafted(text))
     assert report.decision == FAIL
     assert report.check("independent_checker").status == FAIL
+
+
+# -- Opinion / evaluative predicates (independent lexicon) ---------------------
+
+@pytest.mark.parametrize("text", [
+    "この店は人気だ。",
+    "この映画は話題の作品だ。",
+    "この町は魅力がある。",
+    "新人は期待できる。",
+    "この店はおすすめだ。",
+    "会議は重要だ。",
+    "この道具は本当に使える。",
+    "彼は行くべきだ。",
+    "補正することが必要になる。",
+    "爆発したというニュースだ。",
+    "同じ状況を作るのだということです。",
+    "このままでは町が支配されてしまう。",
+])
+def test_crafted_asserted_opinion_or_report_fails(text):
+    # As if a blind-spotted producer asserted an evaluative /
+    # normative / reported predicate: the separate checker
+    # must fail it on its own lexicon.
+    report = validate_independent(text, _crafted(text))
+    assert _held(report).status == FAIL, report.to_dict()
+
+
+@pytest.mark.parametrize("text", [
+    # Measured / subject-phrase / event predicates stay plain.
+    "人気投票の結果は田中が1位だ。",
+    "注目度は前年の3倍だ。",
+    "重要な会議は明日開かれる。",
+    "おすすめの店は駅前だ。",
+    "その発言は一躍話題となった。",
+    "彼女の投稿は注目を浴びている。",
+    "この券は明日使える。",
+    "気温は最高35度だ。",
+    "彼は意見を聞いた。",
+])
+def test_factual_predicate_guards_pass_independent(text):
+    report = validate_independent(text, analyze(text))
+    # Held-cue check passes; overall decision may HOLD on an
+    # unresolved pronoun reference, which is not this check.
+    assert _held(report).status == PASS, report.to_dict()
+    assert report.counts[FAIL] == 0, report.to_dict()

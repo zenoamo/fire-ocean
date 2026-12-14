@@ -43,6 +43,52 @@ ASSUMED_LLM_LATENCY_MS = 1500.0
 # typical LLM agent call, tokens.  Labelled assumption.
 ASSUMED_LLM_PROMPT_OVERHEAD_TOKENS = 800
 
+# Abstention reason codes for HOLD / UNVERIFIED routes.
+# ``none`` is the fast path (gate PASS / FAIL decided at
+# tier 1); the rest name the primary held-content type so
+# escalation volume can be broken down by cause.  Priority
+# is content-first (see ``derive_reason_code``): a pronoun
+# is reported only when no held-content reason applies,
+# because opinion / conditional / metaphor / hearsay /
+# speculation / fragment describe *what* escalated, while
+# the pronoun often merely accompanies it.
+REASON_CODES = (
+    "opinion_held", "conditional", "metaphor_suspect",
+    "hearsay_reported", "speculation", "fragment",
+    "pronoun_unresolved", "other", "none",
+)
+
+
+def derive_reason_code(
+        claim_kinds: tuple[str, ...],
+        claim_reasons: tuple[str, ...] = (),
+        unresolved_reference_count: int = 0,
+        unknown_count: int = 0) -> str:
+    """Primary abstention reason from claim kinds/reasons.
+
+    Pure function over the audit result's diagnostics; the
+    caller decides whether the gate abstained (PASS/FAIL
+    routes carry ``none`` regardless of content).
+    """
+    reasons = set(claim_reasons)
+    kinds = set(claim_kinds)
+    if "opinion" in reasons:
+        return "opinion_held"
+    if "conditional" in kinds:
+        return "conditional"
+    if reasons & {"metaphor_suspect", "figurative"}:
+        return "metaphor_suspect"
+    if "reported" in kinds:
+        return "hearsay_reported"
+    if "modality" in reasons:
+        return "speculation"
+    if "unknown" in kinds or "unparseable" in reasons \
+            or unknown_count:
+        return "fragment"
+    if unresolved_reference_count:
+        return "pronoun_unresolved"
+    return "other"
+
 
 @dataclass
 class LLMDecision:
@@ -172,6 +218,7 @@ class ReviewItem:
     llm_kind: Optional[str] = None
     llm_confidence: Optional[float] = None
     resolved: Optional[str] = None  # "admit" | "block" | "held"
+    reason_code: str = "other"  # see REASON_CODES
 
 
 @dataclass
@@ -187,6 +234,9 @@ class RouteDecision:
     reason: str
     llm: Optional[LLMDecision] = None
     review_item_id: Optional[int] = None
+    # Abstention reason code (REASON_CODES); "none" on the
+    # tier-1 fast path.  Default keeps old constructions valid.
+    reason_code: str = "none"
 
 
 @dataclass
@@ -201,6 +251,10 @@ class RouterMetrics:
     llm_latency_ms_total: float = 0.0  # reported/simulated
     llm_input_tokens: int = 0
     llm_output_tokens: int = 0
+    escalation_by_reason: dict[str, int] = field(
+        default_factory=dict)
+    human_by_reason: dict[str, int] = field(
+        default_factory=dict)
 
     def summary(self) -> dict[str, Any]:
         n = max(1, self.total)
@@ -225,6 +279,10 @@ class RouterMetrics:
             "llm_output_tokens": self.llm_output_tokens,
             "llm_failures": self.llm_failures,
             "budget_rejections": self.budget_rejections,
+            "escalation_by_reason": dict(sorted(
+                self.escalation_by_reason.items())),
+            "human_by_reason": dict(sorted(
+                self.human_by_reason.items())),
             "note": ("LLM latency/tokens simulated or assumed; "
                      "HARU latency measured"),
         }
@@ -281,15 +339,19 @@ class TieredRouter:
 
     def _queue(self, text: str, reason: str, gate: str,
                kinds: tuple[str, ...],
-               llm: Optional[LLMDecision]) -> ReviewItem:
+               llm: Optional[LLMDecision],
+               reason_code: str = "other") -> ReviewItem:
         item = ReviewItem(
             item_id=self._next_item_id, text=text, reason=reason,
             haru_gate=gate, claim_kinds=kinds,
             llm_kind=llm.kind if llm else None,
-            llm_confidence=llm.confidence if llm else None)
+            llm_confidence=llm.confidence if llm else None,
+            reason_code=reason_code)
         self._next_item_id += 1
         self.review_queue.append(item)
         self.metrics.queued_human += 1
+        self.metrics.human_by_reason[reason_code] = (
+            self.metrics.human_by_reason.get(reason_code, 0) + 1)
         return item
 
     def resolve_review(self, item_id: int,
@@ -321,9 +383,18 @@ class TieredRouter:
             haru_ms = (time.perf_counter() - start) * 1000.0
             self.metrics.haru_latency_ms_total += haru_ms
             gate = result.gate_decision
+            reason_code = (
+                "none" if gate in ("PASS", "FAIL")
+                else derive_reason_code(
+                    result.claim_kinds,
+                    getattr(result, "claim_reasons", ()),
+                    getattr(result,
+                            "unresolved_reference_count", 0),
+                    getattr(result, "unknown_count", 0)))
             root.attributes.update({
                 "haru.gate_decision": gate,
                 "haru.claim_kinds": ",".join(result.claim_kinds),
+                "haru.reason_code": reason_code,
             })
 
             if gate == "PASS":
@@ -334,7 +405,8 @@ class TieredRouter:
                     tier="haru", outcome="admit", haru_gate=gate,
                     claim_kinds=result.claim_kinds,
                     latency_ms=haru_ms, haru_latency_ms=haru_ms,
-                    reason="HARU PASS: admitted on fast path")
+                    reason="HARU PASS: admitted on fast path",
+                    reason_code=reason_code)
             if gate == "FAIL":
                 self.metrics.fast_path += 1
                 root.attributes.update(
@@ -343,38 +415,45 @@ class TieredRouter:
                     tier="haru", outcome="block", haru_gate=gate,
                     claim_kinds=result.claim_kinds,
                     latency_ms=haru_ms, haru_latency_ms=haru_ms,
-                    reason="HARU FAIL: blocked on fast path")
+                    reason="HARU FAIL: blocked on fast path",
+                    reason_code=reason_code)
 
             # HOLD / UNVERIFIED: HARU abstains -> escalate.
-            reason_prefix = f"HARU {gate} (abstain)"
+            reason_prefix = (
+                f"HARU {gate} (abstain: {reason_code})")
             if self.breaker_open:
                 item = self._queue(
                     text, f"{reason_prefix}; circuit breaker open",
-                    gate, result.claim_kinds, None)
+                    gate, result.claim_kinds, None, reason_code)
                 root.attributes.update(
                     {"haru.tier": "human", "haru.outcome": "queued"})
                 return RouteDecision(
                     tier="human", outcome="queued", haru_gate=gate,
                     claim_kinds=result.claim_kinds,
                     latency_ms=haru_ms, haru_latency_ms=haru_ms,
-                    reason=item.reason, review_item_id=item.item_id)
+                    reason=item.reason, review_item_id=item.item_id,
+                    reason_code=reason_code)
             if (self.max_escalations is not None
                     and self._escalations_used
                     >= self.max_escalations):
                 self.metrics.budget_rejections += 1
                 item = self._queue(
                     text, f"{reason_prefix}; escalation budget "
-                    "exhausted", gate, result.claim_kinds, None)
+                    "exhausted", gate, result.claim_kinds, None, reason_code)
                 root.attributes.update(
                     {"haru.tier": "human", "haru.outcome": "queued"})
                 return RouteDecision(
                     tier="human", outcome="queued", haru_gate=gate,
                     claim_kinds=result.claim_kinds,
                     latency_ms=haru_ms, haru_latency_ms=haru_ms,
-                    reason=item.reason, review_item_id=item.item_id)
+                    reason=item.reason, review_item_id=item.item_id,
+                    reason_code=reason_code)
 
             self._escalations_used += 1
             self.metrics.escalated_llm += 1
+            self.metrics.escalation_by_reason[reason_code] = (
+                self.metrics.escalation_by_reason.get(
+                    reason_code, 0) + 1)
             llm: Optional[LLMDecision] = None
             llm_error: Optional[str] = None
             with self.tracer.span(
@@ -384,11 +463,13 @@ class TieredRouter:
                      "gen_ai.request.model": getattr(
                          self.llm, "name", "pluggable-llm"),
                      "haru.tier": "llm",
-                     "haru.escalation_reason": gate}) as llm_span:
+                     "haru.escalation_reason": gate,
+                     "haru.reason_code": reason_code}) as llm_span:
                 try:
                     llm = self.llm(text, {
                         "claim_kinds": result.claim_kinds,
-                        "gate_decision": gate})
+                        "gate_decision": gate,
+                        "reason_code": reason_code})
                     self._consecutive_failures = 0
                 except Exception as exc:  # LLM tier must not crash routing
                     llm_error = str(exc)
@@ -419,20 +500,21 @@ class TieredRouter:
             if llm is None:
                 item = self._queue(
                     text, f"{reason_prefix}; LLM failed: {llm_error}",
-                    gate, result.claim_kinds, None)
+                    gate, result.claim_kinds, None, reason_code)
                 root.attributes.update(
                     {"haru.tier": "human", "haru.outcome": "queued"})
                 return RouteDecision(
                     tier="human", outcome="queued", haru_gate=gate,
                     claim_kinds=result.claim_kinds,
                     latency_ms=total_ms, haru_latency_ms=haru_ms,
-                    reason=item.reason, review_item_id=item.item_id)
+                    reason=item.reason, review_item_id=item.item_id,
+                    reason_code=reason_code)
             if llm.confidence < self.confidence_threshold:
                 item = self._queue(
                     text, f"{reason_prefix}; LLM low confidence "
                     f"{llm.confidence:.2f} < "
                     f"{self.confidence_threshold:.2f}",
-                    gate, result.claim_kinds, llm)
+                    gate, result.claim_kinds, llm, reason_code)
                 root.attributes.update(
                     {"haru.tier": "human", "haru.outcome": "queued"})
                 return RouteDecision(
@@ -440,14 +522,15 @@ class TieredRouter:
                     claim_kinds=result.claim_kinds,
                     latency_ms=total_ms, haru_latency_ms=haru_ms,
                     reason=item.reason, llm=llm,
-                    review_item_id=item.item_id)
+                    review_item_id=item.item_id,
+                    reason_code=reason_code)
             if llm.outcome == "admit" and llm.kind == "asserted":
                 # Disagreement guard: HARU abstained, LLM wants a
                 # fact.  A human decides, never the LLM alone.
                 item = self._queue(
                     text, f"{reason_prefix}; LLM asserts fact "
                     "against HARU abstention",
-                    gate, result.claim_kinds, llm)
+                    gate, result.claim_kinds, llm, reason_code)
                 root.attributes.update(
                     {"haru.tier": "human", "haru.outcome": "queued"})
                 return RouteDecision(
@@ -455,7 +538,8 @@ class TieredRouter:
                     claim_kinds=result.claim_kinds,
                     latency_ms=total_ms, haru_latency_ms=haru_ms,
                     reason=item.reason, llm=llm,
-                    review_item_id=item.item_id)
+                    review_item_id=item.item_id,
+                    reason_code=reason_code)
 
             root.attributes.update(
                 {"haru.tier": "llm", "haru.outcome": llm.outcome})
@@ -466,4 +550,4 @@ class TieredRouter:
                 reason=f"{reason_prefix}; LLM {llm.kind} "
                 f"conf={llm.confidence:.2f}"
                 + (" (simulated)" if llm.simulated else ""),
-                llm=llm)
+                llm=llm, reason_code=reason_code)

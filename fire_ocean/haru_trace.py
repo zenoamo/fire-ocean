@@ -242,6 +242,14 @@ class AgentRunResult:
     mode: str = "fixed"
     conversation_id: Optional[str] = None
     record_id: Optional[str] = None
+    # Abstention diagnostics for the tiered router (counts and
+    # per-claim reason tags only, never source text).
+    # ``claim_reasons`` aligns with ``claim_kinds``; asserted /
+    # reported / conditional / negated claims carry "".
+    claim_reasons: tuple[str, ...] = ()
+    unresolved_reference_count: int = 0
+    ambiguous_count: int = 0
+    unknown_count: int = 0
 
     @property
     def outcome(self) -> str:
@@ -471,7 +479,14 @@ def run_audit_agent(
             verdict_accepted=verdict_accepted,
             mode=mode,
             conversation_id=conversation_id,
-            record_id=record_id)
+            record_id=record_id,
+            claim_reasons=tuple(
+                getattr(c, "reason", "") or ""
+                for c in result.claims),
+            unresolved_reference_count=len(
+                result.unresolved_references),
+            ambiguous_count=len(result.ambiguous),
+            unknown_count=len(result.unknowns))
 
 
 SCENARIOS: tuple[tuple[str, str, Optional[str]], ...] = (

@@ -218,7 +218,17 @@ _HEARSAY_PHRASES = (
 # Hearsay only clause-finally (before an adversative tail):
 # って as a verb te-form (買ってきた) must not match.
 _HEARSAY_FINAL = ("んだって", "そうです", "そうだ", "らしい",
-                  "だって", "って")
+                  "だって", "って",
+                  # Reported-content nominal predicate and
+                  # reported summary, clause-final only: an
+                  # event noun (という騒ぎがあった) and
+                  # ということは… do not match.
+                  "というニュースです", "というニュースだ",
+                  "という報道です", "という報道だ",
+                  "という話です", "という話だ",
+                  "という噂です", "という噂だ",
+                  "ということでした", "ということだった",
+                  "ということです", "ということだ")
 
 _SPECULATION_PHRASES = (
     # Speculation adverbs scope clause-wide; a clause-final
@@ -230,6 +240,8 @@ _SPECULATION_PHRASES = (
     "可能性がある", "恐れがあります", "恐れがある", "恐れがあった",
     "おそれがある", "しかありません", "しかない",
     "と思われる", "と思う", "って思う",
+    # Hypothetical-projection frames (このままでは…しまう).
+    "このままでは", "このままいくと", "この調子では",
 )
 _SPECULATION_FINAL = (
     "でしょう", "だろう", "はずです", "はずだ", "はずだった",
@@ -436,9 +448,12 @@ def _non_actualised_cue(core: str) -> str | None:
         return match.group()
     return None
 
-# Words that merely contain a conditional-looking substring.
+# Words that merely contain a conditional-looking substring:
+# food nouns, はたらく/あたらしい in kana, the たらたら
+# adverb, ならず者.  Masked before the conditional scan.
 _LEXICAL_MASKS = ("さよなら", "みたらし", "たらこ", "たらい",
-                  "ならい事", "かもめ")
+                  "ならい事", "かもめ", "はたら", "あたらし",
+                  "たらたら", "ならず者")
 
 # Adversative / connective tails a clause-final cue may carry
 # inside its span (来るそうだが / 読みたいが / 来ないから), plus
@@ -521,38 +536,157 @@ def _wish_tai(core: str) -> str | None:
     return cue
 
 
-def _conditional_cue(core: str) -> str | None:
-    """Conditional たら/れば/なら/場合/と, position-aware.
+# Past-time anchors for the realised temporal reading of
+# たら/だら/と (昨日行ったら店が閉まっていた).  Anchored +
+# past consequent + no counterfactual tail is asserted fact;
+# unanchored discovery (扉を開けたら猫がいた) stays held,
+# because cue grammar cannot separate it from hypothetical.
+_PAST_ANCHORS = (
+    "一昨日", "昨日", "昨夜", "今朝", "先週", "先月", "去年",
+    "昨年", "さっき", "先ほど", "この前", "きのう", "ゆうべ",
+    "けさ", "おととい")
+_COUNTERFACTUAL_TAILS = (
+    "のに", "だろう", "でしょう", "はず", "かもしれない",
+    "よかった", "良かった")
 
-    たらこ/さよなら/ならった (learned) are masked or excluded;
-    quotative/comitative と (と言った/と決めた/猫と犬/読むとき)
-    is not the conditional と (読むと眠くなる).
+# Speech / thought / report verb shapes after quotative と.
+# Verb forms only: a consequent noun (押すと発表が始まる,
+# 降ると答えが変わる) is still a conditional consequent.
+_QUOTATIVE_AFTER_TO = (
+    "言", "思", "聞", "話", "書", "決め", "約束", "のこと",
+    "の噂", "の話", "の報告", "の報道", "の見方", "の指摘",
+    "の声",
+    "いい", "き", "時", "ころ", "も", "は", "して", "いう",
+    "言う", "発表した", "発表する", "発表し", "述べた",
+    "述べる", "述べ", "語った", "語る", "伝えた", "伝える",
+    "示した", "示す", "主張した", "主張する", "指摘した",
+    "指摘する", "説明した", "説明する", "回答した",
+    "回答する", "答えた", "答える", "強調した", "強調する",
+    "認めた", "認める", "考えた", "考える", "信じた",
+    "信じる", "感じた", "感じる", "叫んだ", "叫ぶ",
+    "明かした", "明らかにした", "明らかにする")
+
+
+def _consequent_starts(rest: str) -> bool:
+    """Can ``rest`` begin a conditional consequent?
+
+    Not if it starts with a particle or copula: that shape is
+    a noun carrying a cue-looking substring (たらを, 手羽は,
+    奈良に).  Empty / 、-initial is a trailing conditional.
+    """
+    if not rest or rest.startswith("、"):
+        return True
+    if rest[0] in "をがはとへにもで":
+        return False
+    if rest.startswith(("です", "だった", "である", "でした",
+                        "まで")):
+        return False
+    if rest in ("だ", "か") or rest.startswith(
+            ("だ。", "だよ", "だね", "か。", "か？")):
+        return False
+    return not (rest.startswith("から")
+                and not rest.startswith("からだ"))
+
+
+def _anchored_temporal(core: str, start: int, end: int) -> bool:
+    antecedent = re.split(r"[。！？!?\n]", core[:start])[-1]
+    if not any(anchor in antecedent for anchor in _PAST_ANCHORS):
+        return False
+    consequent = core[end:].lstrip("、")
+    if any(tail in consequent for tail in _COUNTERFACTUAL_TAILS):
+        return False
+    tail = consequent.rstrip("。！？!?").rstrip("よね")
+    return len(tail) >= 2 and tail.endswith(("た", "だ"))
+
+
+def _conditional_cue(core: str) -> str | None:
+    """Conditional ば/たら/だら/なら/場合/と, host-aware.
+
+    Host morphology, independently derived: the godan ば-form
+    is stem + e-row + ば (行けば/読めば/話せば/買えば), the
+    ichidan/suru/kuru and adjective/negative forms end れば
+    (見れば/すれば/来れば/高ければ/なければ), and the stem
+    kana before れば may itself look like a particle
+    (上がれば/とれば/でれば/にれば/はれば/もれば) -- particle
+    + れば is ungrammatical, so no particle blacklist on the
+    host.  んだら (読んだら) is the む/ぶ/ぬ たら-form.
+    たらこ/さよなら/ならった are masked or excluded by the
+    consequent shape; quotative と (と言った/と発表した/
+    と決めた/読むとき) is not conditional と (読むと眠く
+    なる, 高いと買わない, 学生だと割引がある).
     """
     masked = _mask(core, _LEXICAL_MASKS)
+    # (position, cue, end, temporal_exemptible)
+    found: list[tuple[int, str, int, bool]] = []
+
     match = re.search(r"場合(?:は|、|には)", masked)
-    if match:
-        return "場合"
-    # たら/れば/なら: hosted on a predicate/noun, not on a
-    # particle (彼はたらこ is masked above; はなら is not a host).
-    match = re.search(
-        r"(?<![はがをにへとも、\s])(たら|れば|なら)"
-        r"(?=、|$|[^うっ])", masked)
-    if match:
-        return match.group(1)
+    if match and match.start() > 0:
+        found.append((match.start(), "場合",
+                      match.start() + 2, False))
     if "としても" in masked:
-        return "としても"
-    # Conditional と: dictionary-form verb + と + consequent.
-    # Speech/thought/decision verbs after と make it quotative;
-    # とき/ところ/とおり/とは/とも make it nominal/comitative.
-    for match in re.finditer(r"[るうくぐすつぬぶむ]と", masked):
+        at = masked.index("としても")
+        found.append((at, "としても", at + 4, False))
+
+    # ば-form: a stem character, an e-row kana, then ば.
+    for match in re.finditer(
+            r"([えけせてねへめれげぜでべ])ば", masked):
+        if match.start() == 0 \
+                or masked[match.start() - 1] in "、 \t　「『":
+            continue
+        if _consequent_starts(masked[match.end():]):
+            found.append((match.start(), match.group(),
+                          match.end(), False))
+
+    # たら on any past stem (でたら/にたら included).
+    for match in re.finditer("たら", masked):
+        if match.start() == 0 \
+                or masked[match.start() - 1] in "、 \t　「『":
+            continue
+        if _consequent_starts(masked[match.end():]):
+            found.append((match.start(), "たら",
+                          match.end(), True))
+
+    # だら only with its ん host (くだらない never matches).
+    for match in re.finditer("んだら", masked):
+        if _consequent_starts(masked[match.end():]):
+            found.append((match.start() + 1, "だら",
+                          match.end(), True))
+
+    # ならば / なら on noun, verb, adjective or particle
+    # hosts (ももなら/彼となら); 習う in kana (ならう/ならった)
+    # is excluded by its う/っ shape.
+    for match in re.finditer("ならば", masked):
+        if match.start() > 0 \
+                and masked[match.start() - 1] not in "、 \t　「『" \
+                and _consequent_starts(masked[match.end():]):
+            found.append((match.start(), "ならば",
+                          match.end(), False))
+    for match in re.finditer(r"なら(?![ばうっ])", masked):
+        if match.start() == 0 \
+                or masked[match.start() - 1] in "、 \t　「『":
+            continue
+        if _consequent_starts(masked[match.end():]):
+            found.append((match.start(), "なら",
+                          match.end(), False))
+
+    # Conditional と: dictionary-form / adjective / copula
+    # host + と + consequent, quotative shapes excluded.
+    for match in re.finditer(
+            r"[るうくぐすつぬぶむいだ]と", masked):
         rest = masked[match.end():]
         if not rest:
             continue
-        if rest.startswith(("、",)) or rest[0] not in \
-                "言思聞話書決約いこはもしてのお":
-            return "と"
-        if rest.startswith("いいな") or rest.startswith("いいね"):
-            continue  # wish idiom, categorised as wish
+        if masked[:match.end()].endswith("によると"):
+            continue
+        if rest.startswith(_QUOTATIVE_AFTER_TO):
+            continue
+        found.append((match.end() - 1, "と", match.end(), True))
+
+    found.sort(key=lambda item: (item[0], -len(item[1])))
+    for start, cue, end, exemptible in found:
+        if exemptible and _anchored_temporal(masked, start, end):
+            continue
+        return cue
     return None
 
 
@@ -589,8 +723,12 @@ def _negation(core: str) -> tuple[str | None, str | None]:
 
 
 # Independent opinion/evaluative predicate check (own lexicon,
-# predicate zone after the topic は only; descriptive 広い/青い
-# excluded, subject-phrase evaluation does not count).
+# own predicate-zone rule; descriptive 広い/青い excluded,
+# subject-phrase evaluation does not count).  Utility /
+# recommendation / importance words judge the subject as
+# predicates (便利だ / おすすめだ / 重要だ) but stay plain
+# inside a subject phrase with a factual main predicate
+# (重要な会議は明日開かれる), which the zone rule excludes.
 _OPINION_WORDS = (
     "すばらし", "素晴らし", "すご", "凄", "最高", "抜群",
     "優れ", "優秀", "立派", "見事", "幸運", "感動",
@@ -598,19 +736,83 @@ _OPINION_WORDS = (
     "美味し", "おいし", "かわい", "可愛", "美し",
     "綺麗", "きれい", "優し", "ひど", "酷い", "最悪",
     "残念", "つまらない", "悲し", "寂し", "不振",
-    "不思議", "ダメ", "駄目", "主観", "意見", "感想",
+    "不思議", "ダメ", "駄目", "煩わし", "感極ま",
+    "効率的", "便利", "おすすめ", "オススメ", "お薦め",
+    "推奨", "重要", "大切", "不可欠", "魅力的",
+    "主観", "意見", "感想",
     "見解", "感じます", "感じました", "気がします",
     "気がする", "思います", "思いました",
 )
+# Ambiguous evaluation nouns count only as predicate head:
+# 人気だ / 話題の映画だ / 魅力がある judge the subject,
+# while 人気投票の結果は… / 注目度は3倍だ keep the noun in
+# the subject phrase (outside the zone) and 話題となった /
+# 注目を浴びている report events.  必要になる / べきだ are
+# normative predicates.  Degree-marked 使える is a usability
+# judgement; bare capability (この券は明日使える) is not.
+_OPINION_HEAD_PATTERNS = (
+    r"人気(?:である|だった|でした|です|だ|があります|がある"
+    r"|の(?!(?:投票|ランキング|順位|結果|調査|度|[0-9０-９])))",
+    r"注目(?:である|だった|でした|です|だ|の的|度も高い"
+    r"|度が高い)",
+    r"話題(?:である|だった|でした|です|だ"
+    r"|の(?!(?:投票|ランキング|順位|結果|調査|[0-9０-９])))",
+    r"魅力(?:である|だった|でした|です|だ|があります|がある"
+    r"|に溢れ|にあふれ|たっぷり|満載)",
+    r"期待(?:できそう|できる|である|だった|でした|です|だ"
+    r"|の(?!(?:投票|ランキング|順位|結果|調査|度|[0-9０-９])))",
+    r"必要(?:である|だった|でした|です|だ|があります|がある"
+    r"|になります|になる|になって|となった|となる)",
+    r"べき(?:ではありません|ではない|でない|である|だった"
+    r"|でした|です|だ)?(?=$|、|が|けど|から|ので|よ|ね)",
+    r"(?:ほんとに|本当に|意外と|かなり|とても|すごく|実に"
+    r"|よく)使える",
+)
+_PREDICATE_TAIL = re.compile(
+    r"(?:ました|ます|だった|である|です|だ|た|る|う|く|ぐ"
+    r"|す|つ|ぬ|ぶ|む|い)$")
 
 
 def _opinion_cue(core: str) -> str | None:
-    if "は" not in core:
-        return None
-    predicate = core.split("は", 1)[1]
+    # Predicate zone: after the topic は when present; a
+    # copula/nominal-final clause is all predicate; otherwise
+    # what follows the subject が, so an evaluative subject
+    # phrase (優れた選手が優勝した) does not count.  A
+    # verb-stem が (仕上がっている) is not a subject particle.
+    if "は" in core:
+        predicate = core.split("は", 1)[1]
+    elif re.search(r"(?:である|だった|でした|です|だ)"
+                   r"(?:よ|ね)?$", core) \
+            or not _PREDICATE_TAIL.search(core):
+        predicate = core
+    else:
+        predicate = core
+        idx = core.find("が")
+        while idx > 0:
+            after = core[idx + 1:]
+            if not after.startswith(
+                    ("って", "ている", "ってる", "った")):
+                predicate = after
+                break
+            idx = core.find("が", idx + 1)
     for word in _OPINION_WORDS:
-        if word in predicate:
+        if word in ("意見", "感想", "見解"):
+            # Stance noun as predicate head only; 意見を聞いた
+            # is a factual event about an opinion.
+            if re.search(
+                    word + r"(?:である|だった|でした|です|だ"
+                    r"|よ|ね)?$", predicate):
+                return word
+        elif word == "最高":
+            # 気温は最高35度だ is measured, 最高だ is praise.
+            if re.search(r"最高(?![0-9０-９])", predicate):
+                return word
+        elif word in predicate:
             return word
+    for pattern in _OPINION_HEAD_PATTERNS:
+        match = re.search(pattern, predicate)
+        if match:
+            return match.group()
     return None
 
 
@@ -704,7 +906,11 @@ _SUFFIX_CUES = (
     "ようだ", "そうです", "そうだ", "らしい", "だろう",
     "でしょう", "っぽい", "といいな", "てほしい", "ほしい",
     "ではない", "じゃなかった", "くなかった", "なかった",
-    "じゃない", "くない", "ない", "たら", "れば", "なら",
+    "じゃない", "くない", "ない", "たら", "だら", "ならば",
+    "なら", "えば", "けば", "せば", "てば", "ねば", "へば",
+    "めば", "れば", "げば", "ぜば", "でば", "べば",
+    "と発表した", "と発表する", "と述べた", "と主張した",
+    "と説明した",
     "たい", "かも", "って", "かな", "かね", "かしら", "か",
 )
 
@@ -738,11 +944,29 @@ def _context_held(text: str, start: int, end: int) -> list[str]:
         if head.endswith("によると"):
             reasons.append("hearsay source によると immediately "
                            "before span")
-        if re.search(r"(?:たら|れば|なら|ると|うと|くと|ぐと|"
-                     r"すと|つと|ぬと|ぶと|むと)、?$", head) \
+        # Conditional prefix clause in any host form (上がれば、
+        # 行けば、読んだら、学生なら、降ると).  Two shapes do
+        # not scope as conditions: quotative と before a report
+        # verb inside the span (彼は来ると|発表した), and the
+        # anchored temporal reading (昨日行ったら、店が閉まって
+        # いた) with a past, non-counterfactual span.
+        if re.search(r"(?:たら|だら|ならば|なら|"
+                     r"[えけせてねへめれげぜでべ]ば|"
+                     r"[るうくぐすつぬぶむいだ]と)、?$", head) \
                 and "、" in stripped_prefix:
-            reasons.append("conditional clause immediately "
-                           "before span")
+            span_text = text[start:end]
+            quotative = head.endswith("と") and span_text \
+                .startswith(_QUOTATIVE_AFTER_TO)
+            temporal = any(anchor in head
+                           for anchor in _PAST_ANCHORS) \
+                and re.search(r"(?:たら|だら|と)、?$", head) \
+                and not any(tail in span_text + suffix
+                            for tail in _COUNTERFACTUAL_TAILS) \
+                and span_text.rstrip("。！？!?よね") \
+                .endswith(("た", "だ"))
+            if not quotative and not temporal:
+                reasons.append("conditional clause immediately "
+                               "before span")
     if suffix and not suffix.startswith(("、", " ", "　")):
         if re.match(r"[」』]\s*(?:と|って)"
                     r"[^、。]{0,12}?(?:言|話|聞|述|叫|答)",

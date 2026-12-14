@@ -1,7 +1,8 @@
 """Tests for tiered HARU -> LLM -> human router."""
 
 from fire_ocean.haru_router import (
-    LLMDecision, StubLLM, TieredRouter)
+    REASON_CODES, LLMDecision, RouteDecision, StubLLM,
+    TieredRouter, derive_reason_code)
 from fire_ocean.haru_trace import Tracer
 
 
@@ -75,3 +76,69 @@ def test_metrics_summary():
     assert s["fast_path_coverage"] == round(2 / 3, 4)
     assert s["escalation_rate"] == round(1 / 3, 4)
     assert s["latency_saved_vs_always_llm"] > 0.5
+
+
+def test_reason_codes_distinguish_hold_causes():
+    # Content-first priority: an accompanying pronoun does
+    # not mask opinion / conditional / metaphor / hearsay /
+    # speculation; pronoun_unresolved is for plain claims
+    # whose only held material is the unresolved reference.
+    cases = (
+        ("彼は幸運だった。", "opinion_held"),
+        ("彼が来たら、会議を始める。", "conditional"),
+        ("彼の心は氷だ。", "metaphor_suspect"),
+        ("彼は学生だ。", "pronoun_unresolved"),
+        ("新製品が出るらしい。", "hearsay_reported"),
+        ("彼女は来るかもしれない。", "speculation"),
+        ("東京の天気", "fragment"),
+    )
+    r = make_router()
+    for text, expected in cases:
+        d = r.route(text)
+        assert d.haru_gate == "HOLD", text
+        assert d.reason_code == expected, text
+        assert d.reason_code in REASON_CODES
+        assert expected in d.reason
+    summary = r.metrics.summary()
+    assert summary["escalation_by_reason"] == {
+        code: 1 for _text, code in cases}
+    # Human queue items carry the same code.
+    assert {item.reason_code for item in r.review_queue} == set(
+        summary["human_by_reason"])
+
+
+def test_reason_code_none_on_fast_path():
+    r = make_router()
+    # PASS fact, PASS stored-nonfact opinion/metaphor, and
+    # FAIL hearsay all decide at tier 1: no abstention code.
+    for text in ("猫は動物だ。", "この端末は優れた端末だ。",
+                 "時間は金だ。", "明日は雨だとの噂だ。"):
+        d = r.route(text)
+        assert d.tier == "haru", text
+        assert d.reason_code == "none", text
+    assert r.metrics.summary()["escalation_by_reason"] == {}
+
+
+def test_derive_reason_code_other_and_priority():
+    assert derive_reason_code(("negated",)) == "other"
+    assert derive_reason_code(
+        ("uncertain",), ("figurative",)) == "metaphor_suspect"
+    # Opinion outranks conditional/metaphor/pronoun.
+    assert derive_reason_code(
+        ("conditional", "uncertain"), ("", "opinion"),
+        unresolved_reference_count=1) == "opinion_held"
+    # Fragment outranks a bare pronoun.
+    assert derive_reason_code(
+        ("unknown", "asserted"), ("unparseable", ""),
+        unresolved_reference_count=1,
+        unknown_count=1) == "fragment"
+
+
+def test_route_decision_reason_code_backward_compat():
+    # Old positional/keyword constructions without the new
+    # field still work and default to the fast-path code.
+    d = RouteDecision(
+        tier="haru", outcome="admit", haru_gate="PASS",
+        claim_kinds=("asserted",), latency_ms=1.0,
+        haru_latency_ms=1.0, reason="old construction")
+    assert d.reason_code == "none"

@@ -1,0 +1,289 @@
+{
+  "freeze": "haru-freeze-v1",
+  "frozen_date": "2026-12-14",
+  "llm": "StubLLM (simulated, labelled; no real model)",
+  "sealed_content_used": false,
+  "notes": "Self-made / hand-labeled suites; see docs/haru-benchmark-freeze.md for honest limits. Latency is measured per run and deliberately not frozen. metaphor60 = 30 metaphor + first 30 of the 40 literal cases in tests/test_haru_metaphor_suspect.py.",
+  "suite_sizes": {
+    "case72": 72,
+    "domain80": 80,
+    "prose50": 50,
+    "metaphor60": 60,
+    "tiered200": 200,
+    "combined202": 202
+  },
+  "thresholds": {
+    "case72": {
+      "fp_max": 0,
+      "precision_min": 1.0,
+      "recall_min": 0.722222
+    },
+    "domain80": {
+      "fp_max": 0,
+      "precision_min": 1.0,
+      "recall_min": 1.0
+    },
+    "prose50": {
+      "fp_max": 0,
+      "precision_min": 1.0,
+      "recall_min": 0.444444
+    },
+    "metaphor60": {
+      "fp_max": 0,
+      "precision_min": 1.0,
+      "recall_min": 1.0
+    },
+    "tiered200": {
+      "fp_max": 0,
+      "precision_min": 1.0,
+      "recall_min": 0.9,
+      "routing_accuracy_min": 0.95
+    },
+    "combined202": {
+      "fp_max": 0,
+      "precision_min": 1.0,
+      "recall_min": 0.823529
+    }
+  },
+  "frozen_results": {
+    "case72": {
+      "n": 72,
+      "basis": "fact",
+      "tp": 26,
+      "fp": 0,
+      "fn": 10,
+      "tn": 36,
+      "precision": 1.0,
+      "recall": 0.722222,
+      "false_pass_rate": 0.0,
+      "fast_path_coverage": 0.5694,
+      "escalation_rate": 0.4306,
+      "human_queue_rate": 0.2778,
+      "escalation_by_reason": {
+        "conditional": 1,
+        "hearsay_reported": 8,
+        "metaphor_suspect": 3,
+        "pronoun_unresolved": 17,
+        "speculation": 2
+      },
+      "human_by_reason": {
+        "conditional": 1,
+        "hearsay_reported": 2,
+        "metaphor_suspect": 3,
+        "pronoun_unresolved": 14
+      },
+      "gate_counts": {
+        "FAIL": 2,
+        "HOLD": 31,
+        "PASS": 39
+      },
+      "tier_counts": {
+        "haru": 41,
+        "human": 20,
+        "llm": 11
+      },
+      "llm_calls_stub": 31
+    },
+    "domain80": {
+      "n": 80,
+      "basis": "fact",
+      "tp": 40,
+      "fp": 0,
+      "fn": 0,
+      "tn": 40,
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_pass_rate": 0.0,
+      "fast_path_coverage": 0.925,
+      "escalation_rate": 0.075,
+      "human_queue_rate": 0.0375,
+      "escalation_by_reason": {
+        "hearsay_reported": 5,
+        "pronoun_unresolved": 1
+      },
+      "human_by_reason": {
+        "hearsay_reported": 2,
+        "pronoun_unresolved": 1
+      },
+      "gate_counts": {
+        "FAIL": 4,
+        "HOLD": 6,
+        "PASS": 70
+      },
+      "tier_counts": {
+        "haru": 74,
+        "human": 3,
+        "llm": 3
+      },
+      "llm_calls_stub": 6
+    },
+    "prose50": {
+      "n": 50,
+      "basis": "fact",
+      "tp": 4,
+      "fp": 0,
+      "fn": 5,
+      "tn": 41,
+      "precision": 1.0,
+      "recall": 0.444444,
+      "false_pass_rate": 0.0,
+      "fast_path_coverage": 0.68,
+      "escalation_rate": 0.32,
+      "human_queue_rate": 0.26,
+      "escalation_by_reason": {
+        "conditional": 3,
+        "fragment": 6,
+        "hearsay_reported": 1,
+        "opinion_held": 3,
+        "other": 1,
+        "pronoun_unresolved": 1,
+        "speculation": 1
+      },
+      "human_by_reason": {
+        "conditional": 3,
+        "fragment": 4,
+        "hearsay_reported": 1,
+        "opinion_held": 2,
+        "other": 1,
+        "pronoun_unresolved": 1,
+        "speculation": 1
+      },
+      "gate_counts": {
+        "FAIL": 2,
+        "HOLD": 15,
+        "PASS": 32,
+        "UNVERIFIED": 1
+      },
+      "tier_counts": {
+        "haru": 34,
+        "human": 13,
+        "llm": 3
+      },
+      "llm_calls_stub": 16
+    },
+    "metaphor60": {
+      "n": 60,
+      "basis": "fact",
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "tn": 30,
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_pass_rate": 0.0,
+      "fast_path_coverage": 1.0,
+      "escalation_rate": 0.0,
+      "human_queue_rate": 0.0,
+      "escalation_by_reason": {},
+      "human_by_reason": {},
+      "gate_counts": {
+        "PASS": 60
+      },
+      "tier_counts": {
+        "haru": 60
+      },
+      "llm_calls_stub": 0
+    },
+    "tiered200": {
+      "n": 200,
+      "basis": "tier1_admit",
+      "tp": 90,
+      "fp": 0,
+      "fn": 10,
+      "tn": 100,
+      "precision": 1.0,
+      "recall": 0.9,
+      "false_pass_rate": 0.0,
+      "fast_path_coverage": 0.6,
+      "escalation_rate": 0.4,
+      "human_queue_rate": 0.15,
+      "escalation_by_reason": {
+        "hearsay_reported": 30,
+        "metaphor_suspect": 10,
+        "pronoun_unresolved": 30,
+        "speculation": 10
+      },
+      "human_by_reason": {
+        "metaphor_suspect": 10,
+        "pronoun_unresolved": 20
+      },
+      "gate_counts": {
+        "FAIL": 30,
+        "HOLD": 80,
+        "PASS": 90
+      },
+      "tier_counts": {
+        "haru": 120,
+        "human": 30,
+        "llm": 50
+      },
+      "llm_calls_stub": 80,
+      "routing_accuracy": 0.95
+    },
+    "combined202": {
+      "n": 202,
+      "basis": "fact",
+      "tp": 70,
+      "fp": 0,
+      "fn": 15,
+      "tn": 117,
+      "precision": 1.0,
+      "recall": 0.823529,
+      "false_pass_rate": 0.0,
+      "fast_path_coverage": 0.7376,
+      "escalation_rate": 0.2624,
+      "human_queue_rate": 0.1782,
+      "escalation_by_reason": {
+        "conditional": 4,
+        "fragment": 6,
+        "hearsay_reported": 14,
+        "metaphor_suspect": 3,
+        "opinion_held": 3,
+        "other": 1,
+        "pronoun_unresolved": 19,
+        "speculation": 3
+      },
+      "human_by_reason": {
+        "conditional": 4,
+        "fragment": 4,
+        "hearsay_reported": 5,
+        "metaphor_suspect": 3,
+        "opinion_held": 2,
+        "other": 1,
+        "pronoun_unresolved": 16,
+        "speculation": 1
+      },
+      "gate_counts": {
+        "FAIL": 8,
+        "HOLD": 52,
+        "PASS": 141,
+        "UNVERIFIED": 1
+      },
+      "tier_counts": {
+        "haru": 149,
+        "human": 36,
+        "llm": 17
+      },
+      "llm_calls_stub": 53
+    }
+  },
+  "sha256": {
+    "examples/haru_false_reject_eval.py": "c11278f34f83642de09530f5d2d352c8b3efca676c11df7c3e18c1f6ecf31260",
+    "examples/haru_domain_eval.py": "a1952396dd73d473f829c935ae1277a1069d5c3632d824c61b8d6b5a6bcc0f24",
+    "examples/haru_prose_eval.py": "1f2e8c4cef19c803785526cee6f12aed968dc8fa70393752464d822b92eda4dd",
+    "examples/haru_tiered_demo.py": "593c3c4983a43acd1f91de031fb2478f07a139ae66dd5b688d230bb2ecde389e",
+    "tests/test_haru_metaphor_suspect.py": "103da91a8503cdb92497bc0c17e14d15caf1ea98a5cdd9cd6042c14d11e150ae",
+    "examples/haru_benchmark_freeze.py": "d0a51ae4675277e7f06130a1128e1cc3f9700f8da3fca0a6e83924ccb0f5e4cf",
+    "examples/haru_benchmark_gate.py": "b9483c4128e74fb5dce94ef34a7d9b0a16b5f59b7f4ee0947721783924d05a31",
+    "fire_ocean/haru_router.py": "d199e481238e64eda2577441e1dc3ad71555ac6b133b76e53c638f5e1dfcc568",
+    "fire_ocean/haru_trace.py": "1b28ee71ead17e0b7c6bf34d07be871f4c6741102e718bed6d6a551c382d74bb",
+    "fire_ocean/haru_language.py": "2a76f808cd636f859c228632fc647c41ebd4bb724f9928baf3ea50d871dd877e",
+    "fire_ocean/haru_independent.py": "d963e0bd0b04fbe16fd1c142df8b3a469d80b1a9807c65ded43287962cc87f13",
+    "fire_ocean/haru_gate.py": "c929aa9bab316e2766a2db8cf7894d4908ea5f27984b5da14b4e13fb91c30369",
+    "fire_ocean/haru_types.py": "16d17d8fc304a826f9ee302c99bb4b93801d7e9e973ac90f6747cda20128885d",
+    "fire_ocean/haru_memory.py": "a102d4ace05aed58a6fe1f30f48534f88b338908eb48205148d887e51e512486",
+    "fire_ocean/haru_structure.py": "c828dc0641dfec1685c9546c422b57bd2747c8fcf4912a88c5d8e4429f3aadd6",
+    "fire_ocean/haru_provenance.py": "ccb39351e6eeb0ae49c0a9b435b0dbbb3a9ec815c0d9a7545e9e9bee0a7d3417",
+    "fire_ocean/haru_reason.py": "9cc00f4b7c25de6e32052c4d2dfa8f0b37cc5e0a260aa93b4719d2c54fc7ca5c"
+  }
+}
