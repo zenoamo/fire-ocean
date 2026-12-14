@@ -250,8 +250,8 @@ itself is excluded (it cannot hash itself).
 
 | file | sha256 |
 |---|---|
-| `fire_ocean/web_cycle.py` | `07278200f0c4d98a6addaa37865caf8efc63bfa61f228975c732c41cb4c63cf2` |
-| `fire_ocean/adversarial.py` | `7c6b567565802de194946fdb92fa1c25a2984cae620f94205395cb2328b909d3` |
+| `fire_ocean/web_cycle.py` | `f5c72d9242dcd7f7e3ded66442c7d67dc24b235be329810cfc256d1472ddf3e9` |
+| `fire_ocean/adversarial.py` | `9d2562ff0417fe775736b7913f2dba06bf747da0b35385df3bc4722fcb5f0ef1` |
 | `fire_ocean/heldout_attacks.py` | `372b5073ae628d9372a9b27c7bd35845968f408ab9332eea9a4c435f3be70fd8` |
 | `fire_ocean/truth_discovery.py` | `147a634057feca501739306bc10c719e6d45e1d241b6c890cdc3b0468dedb3d7` |
-| `fire_ocean/comparison.py` | `9fc39f2a105483dca8e5108c29b80f4cb3955a5faba29b2f16e83d444098f805` |
+| `fire_ocean/comparison.py` | `25b6269fe6ed8e082fef162feebbde356c6b7702897f0473c9fd0a99942d28a8` |
