@@ -9,6 +9,8 @@ claim.
 
 import json
 
+import pytest
+
 from fire_ocean.haru_language import HARU_LANGUAGE_ID, analyze
 from fire_ocean.haru_types import (
     AssertedClaim,
@@ -109,6 +111,21 @@ def test_modality_is_uncertain_without_probability():
     assert isinstance(claim, UncertainClaim)
     assert claim.reason == "modality"
     assert "epistemic_probability" not in claim.to_dict()
+
+
+@pytest.mark.parametrize("text", [
+    "おそらく彼は知っている。",
+    "たぶん明日は雨だ。",
+    "もしかすると彼は来る。",
+    "きっと彼女は合格する。",
+])
+def test_speculation_adverb_is_uncertain(text):
+    # Clause-wide speculation adverbs need no clause-final
+    # modality marker to hold the claim.
+    result = analyze(text)
+    # もしかすると carries the conditional と surface and is
+    # held as conditional; either way it is never asserted.
+    assert kinds(result) in (["uncertain"], ["conditional"])
 
 
 def test_question_is_held():

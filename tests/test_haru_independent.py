@@ -183,6 +183,9 @@ def test_purpose_youni_asserted_but_simile_held():
     "太郎は来るっぽい。",               # speculation っぽい
     "太郎は来るかも。",                 # speculation かも
     "太郎は来るだろう。",               # speculation だろう
+    "おそらく太郎は知っている。",       # speculation adverb
+    "たぶん明日は雨だ。",               # speculation adverb
+    "もしかすると太郎は来る。",         # speculation adverb
     "雨の恐れがある。",                 # speculation 恐れがある
     "私は海に行きたい。",               # wish たい
     "明日は晴れてほしい。",             # wish ほしい

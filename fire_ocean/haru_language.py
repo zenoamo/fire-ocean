@@ -98,7 +98,15 @@ HEARSAY_CUES = ("によると", "と言った", "と言っていた", "と話し
                 "そうです", "そうだ", "らしい", "んだって",
                 "って言った", "って言っていた", "って言う",
                 "って聞いた", "って")
-MODALITY_CUES = ("かもしれない", "かもしれません", "だろう", "でしょう",
+# Speculation adverbs scope over the whole clause wherever
+# they appear (おそらく彼は知っている has no clause-final
+# modality marker, so final-cue inventories alone miss it).
+SPECULATION_ADVERBS = ("おそらく", "恐らく", "たぶん", "多分",
+                       "もしかすると", "もしかしたら",
+                       "ひょっとすると", "ひょっとしたら",
+                       "きっと")
+MODALITY_CUES = SPECULATION_ADVERBS + (
+                 "かもしれない", "かもしれません", "だろう", "でしょう",
                  "はずだ", "はずです", "と思う", "と思われる",
                  "って思う", "って思った", "可能性がある",
                  "みたいだ", "みたいです", "みたい",
