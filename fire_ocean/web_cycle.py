@@ -70,7 +70,6 @@ from __future__ import annotations
 import json
 import re
 import urllib.parse
-import urllib.request
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, Sequence
@@ -204,28 +203,16 @@ def simulated_web_source(term: str) -> list[Page]:
 
 def wikipedia_source(term: str, lang: str = "ja",
                      timeout: float = 10.0) -> list[Page]:
-    """Optional real-web fetcher (Wikipedia extracts API).
+    """Compatibility entry point using the hardened Wikipedia adapter.
 
-    Never required by tests or the demo.  Any network/parse failure
-    returns an empty list instead of raising, so the cycle degrades
-    to "term not learned" offline.
+    Direct imports from this module receive the same language
+    validation, SSRF checks, response-size limits, and JSON guards
+    as the package-level source.
     """
-    query = urllib.parse.urlencode({
-        "action": "query", "prop": "extracts", "explaintext": "1",
-        "exintro": "1", "format": "json", "titles": term,
-    })
-    url = f"https://{lang}.wikipedia.org/w/api.php?{query}"
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "fire-ocean-stage7/0.1"})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        pages = payload["query"]["pages"].values()
-        return [Page(f"https://{lang}.wikipedia.org/wiki/"
-                     f"{urllib.parse.quote(term)}", page["extract"])
-                for page in pages if page.get("extract")]
-    except Exception:
-        return []
+    # Lazy import avoids the sources <-> web_cycle Page dependency
+    # during module initialization.
+    from .sources import wikipedia_source as safe_wikipedia_source
+    return safe_wikipedia_source(term, lang=lang, timeout=timeout)
 
 
 # ---------------------------------------------------------------------------
@@ -797,6 +784,11 @@ class KnowledgeCycle:
 
     # -- 2-4. look up, extract, add -------------------------------------
     def learn_term(self, term: str, found_by: str = "agent") -> LearnReport:
+        # A human discovering a page is not the same as a human
+        # teaching/confirming its claim.  Source-ingestion labels
+        # must never inherit the trusted human adjudication priority.
+        if found_by == "human":
+            found_by = "human-found"
         report = LearnReport(term=term)
         try:
             pages = [p if isinstance(p, Page) else Page("source", p)
