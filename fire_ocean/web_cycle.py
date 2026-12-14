@@ -297,15 +297,26 @@ NEAR_DUPLICATE_THRESHOLD = 0.75
 
 
 def _origin(source: str) -> str:
-    """Coarse origin of a source string, for correlation clustering."""
+    """Coarse publisher key, parsed from the URL authority safely."""
     parsed = urllib.parse.urlparse(source)
     if parsed.netloc:
-        host = parsed.netloc.rsplit("@", 1)[-1].split(":")[0].lower()
+        # Use the parser's hostname field rather than slicing netloc:
+        # userinfo, IPv6 literals, and ports have distinct syntax.
+        try:
+            host = parsed.hostname
+            if not host:
+                return source
+            host = host.rstrip(".").encode("idna").decode("ascii").lower()
+        except (UnicodeError, ValueError):
+            return source
         labels = [label for label in host.split(".") if label]
         # Registrable-domain approximation: last two labels.  This
         # mis-groups public suffixes such as co.jp (stated limit).
         domain = ".".join(labels[-2:]) if len(labels) > 2 else host
-        return f"{parsed.scheme}://{domain}" if parsed.scheme else domain
+        if ":" in domain:  # keep IPv6 literals unambiguous
+            domain = f"[{domain}]"
+        scheme = parsed.scheme.lower()
+        return f"{scheme}://{domain}" if scheme else domain
     if "/" in source:  # local path: the containing directory
         return source.rsplit("/", 1)[0] or "/"
     return source
