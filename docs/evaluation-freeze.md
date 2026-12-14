@@ -234,7 +234,13 @@ Cannot be claimed:
 - That the extra signals are obtainable at acceptable cost
   in deployment. The comparison prices them at zero.
 
-## 5. Manifest (sha256 at freeze time)
+## 5. Security maintenance update (2026-12-14)
+
+`KnowledgeCycle` now treats metadata supplied by custom source adapters as untrusted by default. A trusted local fixture/adapter must explicitly opt in with `trust_source_metadata=True` (or the source callable's `trust_source_metadata` marker). The adversarial fixtures opt in so the frozen experiment conditions remain unchanged; ordinary ingestion strips source-asserted validity, context, primary-source, verification, and prediction metadata. The legacy `web_cycle.wikipedia_source` entry point also delegates to the SSRF-hardened adapter. Publisher-origin parsing and the organization-name regex were hardened.
+
+These are intentional security-boundary changes. The manifest below is updated to the new source hashes; do not treat changed deployment trust semantics as a new benchmark result.
+
+## 6. Manifest (sha256 at security-maintenance revision)
 
 A test (in `tests/test_adversarial.py`, formerly `tests/test_comparison.py`
 before the 2026-12-11 test-file consolidation) checks these hashes.
@@ -244,8 +250,8 @@ itself is excluded (it cannot hash itself).
 
 | file | sha256 |
 |---|---|
-| `fire_ocean/web_cycle.py` | `1446802adbbae7d481627a18cdb2568a8dbbb00ea7b134da8715dce9a02a6330` |
-| `fire_ocean/adversarial.py` | `6aafd9f3a18bccbc4319bd13cefc23ee9a0b00dfe31629c375f0ef6651315ce9` |
+| `fire_ocean/web_cycle.py` | `07278200f0c4d98a6addaa37865caf8efc63bfa61f228975c732c41cb4c63cf2` |
+| `fire_ocean/adversarial.py` | `7c6b567565802de194946fdb92fa1c25a2984cae620f94205395cb2328b909d3` |
 | `fire_ocean/heldout_attacks.py` | `372b5073ae628d9372a9b27c7bd35845968f408ab9332eea9a4c435f3be70fd8` |
 | `fire_ocean/truth_discovery.py` | `147a634057feca501739306bc10c719e6d45e1d241b6c890cdc3b0468dedb3d7` |
 | `fire_ocean/comparison.py` | `9fc39f2a105483dca8e5108c29b80f4cb3955a5faba29b2f16e83d444098f805` |
