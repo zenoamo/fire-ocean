@@ -730,12 +730,15 @@ class KnowledgeCycle:
                  | None = None,
                  source_track_record: dict[str, tuple[int, int]]
                  | None = None,
-                 trust_source_metadata: bool = False) -> None:
+                 trust_source_metadata: bool | None = None) -> None:
         self.graph = graph if graph is not None else RelationGraph()
         self.source = source
-        # Custom source adapters are untrusted by default.  Metadata
-        # that claims dates, senses, primary sources, or verification
-        # must be explicitly opted into by a trusted local adapter.
+        # Custom source adapters are untrusted by default.  A trusted
+        # local fixture/adapter can opt in explicitly; the default
+        # strips source-asserted dates, senses, and verification data.
+        if trust_source_metadata is None:
+            trust_source_metadata = getattr(
+                source, "trust_source_metadata", False)
         self.trust_source_metadata = bool(trust_source_metadata)
         self.provenance: dict[tuple[str, str, str], Provenance] = {}
         self.audit_log: list[CycleEvent] = []
