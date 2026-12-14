@@ -192,6 +192,33 @@ class HaruMemory:
     def __init__(self) -> None:
         self._records: list[MemoryRecord] = []
         self._texts_processed = 0
+        # Indexes, maintained only in _append (the single
+        # append path for add / correction / restore), so
+        # admission never scans all prior records: duplicate
+        # detection touches only records sharing the evidence
+        # id, target resolution and provenance normalization
+        # are dict lookups, and the gate receives the prior-id
+        # sets directly instead of rebuilt lists.
+        self._by_record_id: dict[str, MemoryRecord] = {}
+        self._by_evidence: dict[str, list[MemoryRecord]] = {}
+        self._evidence_ids: set[str] = set()
+        self._record_ids: set[str] = set()
+        self._superseded: set[str] = set()
+        self._successor: dict[str, str] = {}
+        self._by_subject: dict[
+            str, list[tuple[MemoryRecord, Claim]]] = {}
+        # Root analyses cached by record count: records are
+        # immutable and append-only, so the count is a valid
+        # version key; any append changes it.
+        self._root_cache: Optional[tuple[int, Any]] = None
+        self._live_root_cache: Optional[tuple[int, Any]] = None
+        # Counters for stats(), maintained in _append so a
+        # stats call does not rescan every record.
+        self._duplicate_count = 0
+        self._superseded_count = 0
+        self._live_count = 0
+        self._source_ids: set[str] = set()
+        self._live_source_counts: dict[str, int] = {}
 
     # -- writing ------------------------------------------------------------
 
@@ -213,8 +240,8 @@ class HaruMemory:
             result = analyze(text)
         self._texts_processed += 1
         evidence_id = evidence_id_for(text, 0, len(text))
-        duplicate_of = expected_duplicate_of(
-            self._records, evidence_id, provenance)
+        duplicate_of = self._expected_duplicate(
+            evidence_id, provenance)
         record = MemoryRecord(
             sequence=len(self._records),
             evidence_id=evidence_id,
@@ -228,7 +255,71 @@ class HaruMemory:
             provenance=provenance,
         )
         self._records.append(record)
+        self._by_record_id[record.record_id] = record
+        self._by_evidence.setdefault(evidence_id, []).append(record)
+        self._evidence_ids.add(evidence_id)
+        self._record_ids.add(record.record_id)
+        if provenance.source_specified:
+            self._source_ids.add(provenance.source_id)  # type: ignore[arg-type]
+        if record.is_duplicate:
+            self._duplicate_count += 1
+        else:
+            self._live_count += 1
+            if provenance.source_specified:
+                source = provenance.source_id
+                self._live_source_counts[source] = \
+                    self._live_source_counts.get(source, 0) + 1  # type: ignore[index]
+        if supersedes is not None:
+            target = self._by_record_id.get(supersedes)
+            if supersedes not in self._superseded \
+                    and target is not None:
+                self._superseded_count += 1
+                if not target.is_duplicate:
+                    self._live_count -= 1
+                    target_source = target.provenance.source_id
+                    if target.provenance.source_specified:
+                        remaining = self._live_source_counts[
+                            target_source] - 1  # type: ignore[index]
+                        if remaining:
+                            self._live_source_counts[
+                                target_source] = remaining  # type: ignore[index]
+                        else:
+                            del self._live_source_counts[
+                                target_source]  # type: ignore[arg-type]
+            self._superseded.add(supersedes)
+            self._successor[supersedes] = record.record_id
+        for claim in record.claims:
+            if claim.subject is not None:
+                self._by_subject.setdefault(
+                    claim.subject, []).append((record, claim))
         return record
+
+    def _expected_duplicate(
+            self, evidence_id: str,
+            provenance: Provenance) -> Optional[str]:
+        """``expected_duplicate_of`` over the indexed subset.
+
+        Only prior records sharing ``evidence_id`` can be the
+        duplicate target, and only records superseding one of
+        them affect liveness, so the shared recomputation in
+        ``haru_provenance`` is run over exactly those records
+        (original order preserved) instead of all prior
+        records.  Same function, same result, no scan of
+        unrelated history.
+        """
+        candidates = self._by_evidence.get(evidence_id, [])
+        if not candidates:
+            return None
+        subset = list(candidates)
+        for candidate in candidates:
+            successor_id = self._successor.get(candidate.record_id)
+            if successor_id is not None:
+                successor = self._by_record_id[successor_id]
+                if successor.evidence_id != evidence_id:
+                    subset.append(successor)
+        subset.sort(key=lambda r: r.sequence)
+        return expected_duplicate_of(
+            subset, evidence_id, provenance)
 
     @staticmethod
     def _resolve_provenance(
@@ -270,8 +361,7 @@ class HaruMemory:
         changed = False
         for parent in provenance.derived_from:
             if parent.startswith("ev:") and "#" not in parent:
-                matches = [r for r in self._records
-                           if r.evidence_id == parent]
+                matches = self._by_evidence.get(parent, [])
                 if len(matches) == 1:
                     normalized.append(matches[0].record_id)
                     changed = True
@@ -309,10 +399,8 @@ class HaruMemory:
         report = gate_observation(
             text, result=result, structure=structure,
             provenance=provenance,
-            prior_evidence_ids=[r.evidence_id
-                                for r in self._records],
-            prior_record_ids=[r.record_id
-                              for r in self._records],
+            prior_evidence_ids=self._evidence_ids,
+            prior_record_ids=self._record_ids,
             own_record_id=f"{own_evidence_id}#{len(self._records)}")
         if report.decision != PASS:
             raise GateRefusal(report)
@@ -353,11 +441,9 @@ class HaruMemory:
         """
         if not isinstance(target, str):
             raise ValueError("correction target must be a string")
-        for record in self._records:
-            if record.record_id == target:
-                return target
-        matches = [r for r in self._records
-                   if r.evidence_id == target]
+        if target in self._by_record_id:
+            return target
+        matches = self._by_evidence.get(target, [])
         if len(matches) == 1:
             return matches[0].record_id
         if len(matches) > 1:
@@ -370,12 +456,11 @@ class HaruMemory:
 
     def _live_head(self, record_id: str) -> str:
         """Follow supersedes links forward to the live head."""
-        successor = {r.supersedes: r.record_id
-                     for r in self._records if r.supersedes}
         seen = set()
-        while record_id in successor and record_id not in seen:
+        while record_id in self._successor \
+                and record_id not in seen:
             seen.add(record_id)
-            record_id = successor[record_id]
+            record_id = self._successor[record_id]
         return record_id
 
     def add_correction(self, target_id: str,
@@ -405,14 +490,13 @@ class HaruMemory:
         view).  Raises ``GateRefusal`` like ``add``.
         """
         record_id = self._resolve_record_id(target_id)
-        target = next(r for r in self._records
-                      if r.record_id == record_id)
+        target = self._by_record_id[record_id]
         if target.is_duplicate:
             raise ValueError(
                 f"record {record_id} is a duplicate of "
                 f"{target.duplicate_of}; correct the original "
                 f"record instead")
-        if record_id in self._superseded_ids():
+        if record_id in self._superseded:
             raise ValueError(
                 f"record {record_id} is already superseded; "
                 f"correct the live head "
@@ -422,9 +506,8 @@ class HaruMemory:
             provenance, source_id, derived_from, origin_note)
         if isinstance(text, str) and text == target.source_text:
             evidence_id = evidence_id_for(text, 0, len(text))
-            if expected_duplicate_of(
-                    self._records, evidence_id, resolved) \
-                    is not None:
+            if self._expected_duplicate(
+                    evidence_id, resolved) is not None:
                 raise ValueError(
                     "same-text correction would be a duplicate "
                     "no-op; refusing so the evidence does not "
@@ -440,7 +523,7 @@ class HaruMemory:
         return tuple(self._records)
 
     def _superseded_ids(self) -> set[str]:
-        return {r.supersedes for r in self._records if r.supersedes}
+        return set(self._superseded)
 
     def _live_records(self) -> list[MemoryRecord]:
         superseded = self._superseded_ids()
@@ -459,31 +542,45 @@ class HaruMemory:
         return rows
 
     def _root_analysis(self):
-        return record_dependency_roots(self._records)
+        cached = self._root_cache
+        if cached is not None and cached[0] == len(self._records):
+            return cached[1]
+        analysis = record_dependency_roots(self._records)
+        self._root_cache = (len(self._records), analysis)
+        return analysis
+
+    def _live_root_analysis(self):
+        cached = self._live_root_cache
+        if cached is not None and cached[0] == len(self._records):
+            return cached[1]
+        analysis = record_dependency_roots(
+            self._records,
+            selected_record_ids=[
+                r.record_id for r in self._live_records()])
+        self._live_root_cache = (len(self._records), analysis)
+        return analysis
 
     def query(self, subject: str) -> list[dict[str, Any]]:
         """Claims about ``subject`` with provenance, in order."""
-        superseded = self._superseded_ids()
+        superseded = self._superseded
         analysis = self._root_analysis()
         out: list[dict[str, Any]] = []
-        for record in self._records:
-            for claim in record.claims:
-                if claim.subject == subject:
-                    out.append({
-                        "sequence": record.sequence,
-                        "record_id": record.record_id,
-                        "evidence_id": record.evidence_id,
-                        "claim_evidence_id": claim.evidence_id,
-                        "source_text": record.source_text,
-                        "claim": claim.to_dict(),
-                        "superseded":
-                            record.record_id in superseded,
-                        "duplicate": record.is_duplicate,
-                        "provenance": record.provenance.to_dict(),
-                        "dependency_roots": sorted(
-                            analysis.root_by_record.get(
-                                record.record_id, ())),
-                    })
+        for record, claim in self._by_subject.get(subject, []):
+            out.append({
+                "sequence": record.sequence,
+                "record_id": record.record_id,
+                "evidence_id": record.evidence_id,
+                "claim_evidence_id": claim.evidence_id,
+                "source_text": record.source_text,
+                "claim": claim.to_dict(),
+                "superseded":
+                    record.record_id in superseded,
+                "duplicate": record.is_duplicate,
+                "provenance": record.provenance.to_dict(),
+                "dependency_roots": sorted(
+                    analysis.root_by_record.get(
+                        record.record_id, ())),
+            })
         return out
 
     def contradictions(self) -> tuple[Contradiction, ...]:
@@ -511,30 +608,20 @@ class HaruMemory:
         admitted/restored record; see module docstring).
         """
         analysis = self._root_analysis()
-        live = self._live_records()
-        live_analysis = record_dependency_roots(
-            self._records,
-            selected_record_ids=[r.record_id for r in live])
+        live_analysis = self._live_root_analysis()
         return {
             "records": len(self._records),
-            "duplicates": sum(1 for r in self._records
-                              if r.is_duplicate),
-            "superseded": sum(
-                1 for r in self._records
-                if r.record_id in self._superseded_ids()),
+            "duplicates": self._duplicate_count,
+            "superseded": self._superseded_count,
             "texts_processed": self._texts_processed,
-            "sources": len({
-                r.provenance.source_id for r in self._records
-                if r.provenance.source_specified}),
+            "sources": len(self._source_ids),
             "dependency_roots": len(analysis.roots),
             "verified_dependency_roots":
                 analysis.verified_independence_count,
             "unverified_records":
                 len(analysis.unverified_record_ids),
-            "live_records": len(live),
-            "live_sources": len({
-                r.provenance.source_id for r in live
-                if r.provenance.source_specified}),
+            "live_records": self._live_count,
+            "live_sources": len(self._live_source_counts),
             "live_dependency_roots": len(live_analysis.roots),
             "live_verified_dependency_roots":
                 live_analysis.verified_independence_count,
@@ -836,10 +923,8 @@ class HaruMemory:
                 row["source_text"], result=result,
                 structure=organize(result),
                 provenance=provenance,
-                prior_evidence_ids=[r.evidence_id
-                                    for r in memory.records],
-                prior_record_ids=[r.record_id
-                                  for r in memory.records],
+                prior_evidence_ids=memory._evidence_ids,
+                prior_record_ids=memory._record_ids,
                 own_record_id=row["record_id"])
             if report.decision != PASS:
                 raise ValueError(

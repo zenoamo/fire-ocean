@@ -116,6 +116,37 @@ MODALITY_CUES = SPECULATION_ADVERBS + (
                  "しかない", "しかありません")
 WISH_CUES = ("てほしい", "て欲しい", "ほしい", "欲しい",
              "願っている", "願います", "願った", "願う")
+# Opinion / evaluative predicates.  Real prose asserts
+# evaluations in exactly the surface shape of facts (彼は
+# 幸運だった / 優れた端末だ / 相性も抜群), and a cue grammar
+# with no opinion category admits them as facts -- on the
+# livedoor prose sample (examples/haru_prose_eval.py) this
+# was the largest false-pass category.  The lexicon is whole
+# evaluative semantic fields (praise / blame / emotion /
+# stance), not tuned to individual sentences.  Basic
+# descriptive adjectives (広い / 青い / 大きい / 甘い) are
+# deliberately absent: この部屋は広い stays asserted, as in
+# the invented-case contract.  Position matters as much as
+# the lexicon -- see opinion_cues_in: only the predicate
+# zone counts, so 最高気温は35度だ and 優れた選手が優勝した
+# (evaluative word inside the subject phrase, factual main
+# predicate) stay asserted.
+OPINION_CUES = (
+    # praise / excellence
+    "すばらし", "素晴らし", "すご", "凄", "最高", "抜群",
+    "優れ", "優秀", "立派", "見事", "幸運", "感動",
+    # positive emotion / taste / appearance evaluation
+    "楽し", "面白", "おもしろ", "嬉し", "うれし",
+    "美味し", "おいし", "かわい", "可愛", "美し",
+    "綺麗", "きれい", "優し",
+    # blame / negative evaluation / emotion
+    "ひど", "酷い", "最悪", "残念", "つまらない", "悲し",
+    "寂し", "不振", "不思議", "ダメ", "駄目",
+    # stance nouns / verbs (opinion as the predicate itself)
+    "主観", "意見", "感想", "見解",
+    "感じます", "感じました", "気がします", "気がする",
+    "思います", "思いました",
+)
 # Figurative (simile) markers.  Purpose ように
 # (泳げるように練習した) is not a simile marker here; only
 # まるで / のように / みたいに.
@@ -584,6 +615,51 @@ def wish_cues_in(text: str) -> list[str]:
                 cues.append("たい")
             break
         idx = text.find("たい", idx + 1)
+    return cues
+
+
+def opinion_cues_in(text: str) -> list[str]:
+    """Opinion/evaluative cues in a clause's predicate zone.
+
+    The predicate zone is what follows the は topic when
+    there is one (彼は幸運だった).  Without a topic, a
+    copula/nominal-final clause is all predicate, relative
+    modifiers included (機能的な面で優れた端末だ / 相性も
+    抜群), while a verb-final clause's zone follows its
+    subject が, so an evaluative word inside the subject
+    phrase does not make the clause an opinion (最高気温は
+    35度だ / 優れた選手が優勝した stay asserted).  Verb-stem
+    が (仕上がっている) is not a subject particle.  Stance
+    nouns count only as predicate head or with 的 (主観的な
+    意見です), so 意見を聞いた (heard an opinion, a factual
+    event) is not held by 意見 in object position.
+    """
+    zone = text
+    ha = text.find("は")
+    if ha > 0:
+        zone = text[ha + 1:]
+    elif re.search(r"(?:である|だった|でした|です|だ)"
+                   r"(?:よ|ね)?$", text) \
+            or not _PREDICATE_END.search(text):
+        pass  # copula/nominal-final: whole clause is predicate
+    else:
+        idx = text.find("が")
+        while idx > 0:
+            after = text[idx + 1:]
+            if not after.startswith(
+                    ("って", "ている", "ってる", "った")):
+                zone = after
+                break
+            idx = text.find("が", idx + 1)
+    cues: list[str] = []
+    for cue in OPINION_CUES:
+        if cue in ("意見", "感想", "見解"):
+            if re.search(
+                    cue + r"(?:です|だ|だった|でした|である|よ|ね)?$",
+                    zone):
+                cues.append(cue)
+        elif cue in zone:
+            cues.append(cue)
     return cues
 
 
@@ -1153,6 +1229,19 @@ class _Analyzer:
             return held(UncertainClaim,
                         cues=tuple(embedded_negations),
                         reason="embedded_negation",
+                        polarity=held_polarity)
+
+        # Opinion / evaluative predicate (彼は幸運だった /
+        # 優れた端末だ / 主観的な意見です): held uncertain,
+        # never admitted as a fact.  Checked after negation
+        # so 彼は幸運ではない stays a negated claim, and
+        # position-restricted to the predicate zone (see
+        # opinion_cues_in) so subject-phrase evaluation with
+        # a factual main predicate stays asserted.
+        opinion = opinion_cues_in(text)
+        if opinion:
+            return held(UncertainClaim, cues=tuple(opinion),
+                        reason="opinion",
                         polarity=held_polarity)
 
         # Markerless copula metaphor: semantic type mismatch

@@ -60,7 +60,6 @@ either (see ``haru_provenance`` / ``haru_memory``).
 from __future__ import annotations
 
 import itertools
-import random
 import re
 from collections import Counter
 from dataclasses import dataclass, fields, is_dataclass, replace
@@ -71,6 +70,7 @@ from .haru_context import (
     IntegratedClaim,
     detect_contradictions,
     integrate,
+    sampled_permutations,
 )
 from .haru_independent import validate_independent
 from .haru_language import (
@@ -86,6 +86,7 @@ from .haru_language import (
     metaphor_suspect_cues_in,
     modality_cues_in,
     negation_cues_in,
+    opinion_cues_in,
     wish_cues_in,
 )
 from .haru_provenance import (
@@ -474,6 +475,8 @@ def _held_cues_in(text: str) -> list[tuple[str, str]]:
         found.append(("figurative", cue))
     for cue in metaphor_suspect_cues_in(text):
         found.append(("metaphor_suspect", cue))
+    for cue in opinion_cues_in(text):
+        found.append(("opinion", cue))
     framing = fiction_framing_in(text)
     if framing is not None:
         found.append(("fiction_context", framing))
@@ -1281,30 +1284,19 @@ def _context_signature(context: HaruContext) -> tuple:
 
 
 def _permutations(texts: list[str]) -> list[list[str]]:
+    """Orderings for the invariance spot-check, hard-capped.
+
+    Exhaustive (duplicates included) up to four texts, as
+    before.  Above that, the capped deterministic sample from
+    ``haru_context.sampled_permutations`` (at most 12 distinct
+    orderings).  The previous rotations-plus-shuffles scheme
+    returned O(n) orderings, each re-integrated and
+    signatured at O(n), making ``validate_context``
+    quadratic; a sampled spot-check must not grow with n.
+    """
     if len(texts) <= 4:
         return [list(p) for p in itertools.permutations(texts)]
-    rng = random.Random(0)
-    seen: set[tuple[str, ...]] = set()
-    out: list[list[str]] = []
-    candidates = [texts, list(reversed(texts)),
-                  sorted(texts), sorted(texts, reverse=True)]
-    candidates += [texts[i:] + texts[:i]
-                   for i in range(1, len(texts))]
-    for candidate in candidates:
-        key = tuple(candidate)
-        if key not in seen:
-            seen.add(key)
-            out.append(list(candidate))
-    attempts = 0
-    while len(out) < 12 and attempts < 100:
-        attempts += 1
-        shuffled = list(texts)
-        rng.shuffle(shuffled)
-        key = tuple(shuffled)
-        if key not in seen:
-            seen.add(key)
-            out.append(shuffled)
-    return out
+    return [list(p) for p in sampled_permutations(texts)]
 
 
 def validate_context(context: HaruContext,
@@ -1858,6 +1850,34 @@ def validate_memory(memory: Any) -> GateReport:
     seen_record_ids: set[str] = set()
     superseded_targets: set[str] = set()
     prior_records: list[Any] = []
+    # Indexes over prior records, updated as each record is
+    # processed, so per-record recomputation does not rescan
+    # all prior history (which made validation quadratic):
+    # by record_id for supersedes targets, by evidence_id for
+    # duplicate candidates, by superseded target for the
+    # records that affect candidate liveness, and prior-id
+    # sets handed to the admission gate as-is.
+    prior_by_record_id: dict[str, Any] = {}
+    prior_by_evidence: dict[str, list[tuple[int, Any]]] = {}
+    prior_superseding: dict[str, list[tuple[int, Any]]] = {}
+    prior_evidence_set: set[str] = set()
+    prior_record_set: set[str] = set()
+
+    def index_prior(index: int, record: Any) -> None:
+        prior_records.append(record)
+        record_id = getattr(record, "record_id", None)
+        if isinstance(record_id, str):
+            prior_by_record_id.setdefault(record_id, record)
+            prior_record_set.add(record_id)
+        evidence_id = getattr(record, "evidence_id", None)
+        if isinstance(evidence_id, str):
+            prior_by_evidence.setdefault(
+                evidence_id, []).append((index, record))
+            prior_evidence_set.add(evidence_id)
+        supersedes = getattr(record, "supersedes", None)
+        if isinstance(supersedes, str):
+            prior_superseding.setdefault(
+                supersedes, []).append((index, record))
     for index, record in enumerate(records):
         evidence_id = getattr(record, "evidence_id", None)
         label = evidence_id if isinstance(evidence_id, str) else "?"
@@ -1876,7 +1896,7 @@ def validate_memory(memory: Any) -> GateReport:
         if not isinstance(source_text, str):
             bad.append(label)
             reasons.append("record source_text is not a string")
-            prior_records.append(record)
+            index_prior(index, record)
             continue
         expected_evidence = evidence_id_for(
             source_text, 0, len(source_text))
@@ -1931,10 +1951,17 @@ def validate_memory(memory: Any) -> GateReport:
                     f"supersedes target {supersedes!r} is not "
                     f"an earlier record_id (record identity, "
                     f"not evidence identity)")
+            elif supersedes not in prior_by_record_id:
+                # seen as an expected id but no prior record
+                # actually carries it (tampered record_id):
+                # FAIL, never raise on tampered objects.
+                bad.append(label)
+                reasons.append(
+                    f"supersedes target {supersedes} is not "
+                    f"carried by any earlier record")
+                superseded_targets.add(supersedes)
             else:
-                target = next(
-                    r for r in prior_records
-                    if getattr(r, "record_id", None) == supersedes)
+                target = prior_by_record_id[supersedes]
                 if getattr(target, "duplicate_of", None) \
                         is not None:
                     bad.append(label)
@@ -1958,8 +1985,30 @@ def validate_memory(memory: Any) -> GateReport:
         # Duplicate state recomputes from prior records.
         if isinstance(provenance, Provenance):
             try:
+                # Same recomputation over the indexed subset:
+                # only same-evidence candidates can be the
+                # target and only their superseding records
+                # affect liveness (original order preserved).
+                candidates = prior_by_evidence.get(
+                    expected_evidence, [])
+                subset = list(candidates)
+                for _, candidate in candidates:
+                    candidate_id = getattr(
+                        candidate, "record_id", None)
+                    if not isinstance(candidate_id, str) \
+                            and hasattr(candidate, "sequence"):
+                        # expected_duplicate_of's fallback id.
+                        candidate_id = (
+                            f"{expected_evidence}"
+                            f"#{candidate.sequence}")
+                    if isinstance(candidate_id, str):
+                        subset.extend(prior_superseding.get(
+                            candidate_id, []))
+                subset_records = [
+                    r for _, r in sorted(
+                        {i: r for i, r in subset}.items())]
                 expected_duplicate = expected_duplicate_of(
-                    prior_records, expected_evidence, provenance)
+                    subset_records, expected_evidence, provenance)
             except Exception as exc:
                 expected_duplicate = None
                 bad.append(label)
@@ -1982,14 +2031,8 @@ def validate_memory(memory: Any) -> GateReport:
                 source_text, result=result,
                 structure=organize(result),
                 provenance=provenance,
-                prior_evidence_ids=[
-                    r.evidence_id for r in prior_records
-                    if isinstance(getattr(r, "evidence_id", None),
-                                  str)],
-                prior_record_ids=[
-                    r.record_id for r in prior_records
-                    if isinstance(getattr(r, "record_id", None),
-                                  str)],
+                prior_evidence_ids=prior_evidence_set,
+                prior_record_ids=prior_record_set,
                 own_record_id=expected_record_id)
             if gate_report.decision != PASS:
                 bad.append(label)
@@ -2000,7 +2043,7 @@ def validate_memory(memory: Any) -> GateReport:
                         f"{c.name}: {c.reason}"
                         for c in gate_report.checks
                         if c.status in (FAIL, HOLD)) + ")")
-        prior_records.append(record)
+        index_prior(index, record)
     if bad or reasons:
         checks.append(_bad("memory_records", "; ".join(reasons), bad))
     elif not records:
@@ -2016,8 +2059,8 @@ def validate_memory(memory: Any) -> GateReport:
     # Provenance discipline per record + root summary.
     prov_bad: list[str] = []
     prov_reasons: list[str] = []
-    prior_evidence_ids: list[str] = []
-    prior_record_ids: list[str] = []
+    prior_evidence_ids: set[str] = set()
+    prior_record_ids: set[str] = set()
     for index, record in enumerate(records):
         provenance = getattr(record, "provenance", None)
         evidence_id = getattr(record, "evidence_id", None)
@@ -2035,9 +2078,9 @@ def validate_memory(memory: Any) -> GateReport:
                 prov_bad.append(evidence_id)
             prov_reasons.append(check.reason)
         if isinstance(evidence_id, str):
-            prior_evidence_ids.append(evidence_id)
+            prior_evidence_ids.add(evidence_id)
         if isinstance(record_id, str):
-            prior_record_ids.append(record_id)
+            prior_record_ids.add(record_id)
     if prov_bad or prov_reasons:
         checks.append(_bad("provenance", "; ".join(prov_reasons),
                            prov_bad))
@@ -2141,9 +2184,12 @@ def validate_provenance(
         derived = ()
     if own_record_id is not None and own_record_id in derived:
         reasons.append("record derives from itself (record_id)")
+    # Membership only: callers with an index pass a set for
+    # O(1) lookup; copying it into a new set here made every
+    # admission O(n) in memory size.
     if own_evidence_id is not None \
             and own_evidence_id in derived \
-            and own_evidence_id not in set(prior_evidence_ids):
+            and own_evidence_id not in prior_evidence_ids:
         reasons.append("record derives from itself")
     if len(set(derived)) != len(derived):
         reasons.append("duplicate derived_from entries")

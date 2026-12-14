@@ -167,10 +167,15 @@ def test_p1_2_shikanai_is_held():
 
 def test_p1_2_lexical_nai_adjectives_not_negated():
     for text in ("この道は危ない。", "水は少ない。",
-                 "映画はつまらない。", "この道は危なかった。"):
+                 "この道は危なかった。"):
         claim = analyze(text).claims[0]
         assert claim.kind == "asserted", text
         assert claim.polarity == 1, text
+    # つまらない is lexical-ない (not negation) but evaluative:
+    # held as opinion/uncertain, never negated.
+    claim = analyze("映画はつまらない。").claims[0]
+    assert claim.kind == "uncertain"
+    assert claim.polarity == 0  # held, not negated (-1)
 
 
 def test_p1_2_true_negation_of_lexical_adjective():

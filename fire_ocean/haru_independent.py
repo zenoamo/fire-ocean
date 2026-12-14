@@ -35,8 +35,12 @@ alone:
   the claim's Python type matching its kind;
 - held-cue discipline: an asserted/negated claim's span must not
   contain hearsay, speculation, wish, conditional, fiction/quote
-  framing, question, figurative, imperative or double-negation
-  cues (own cue lists, position-aware -- see below); a negated
+  framing, question, figurative, imperative, double-negation or
+  non-actualised-modality cues (obligation / prohibition /
+  advice / necessity / plan / intention / forecast / attributed
+  assessment: the event is presented as ought-to, intended or
+  expected, not as having happened; own cue lists,
+  position-aware -- see below); a negated
   claim must carry clause-final negation; a reported claim must
   carry a hearsay/quote cue; a conditional claim must carry a
   conditional cue and no wish/hearsay upgrade; an uncertain claim
@@ -364,6 +368,74 @@ def _metaphor_suspect(core: str) -> str | None:
 _IMPERATIVE_FINAL = ("てちょうだい", "てください", "て下さい",
                      "なさい", "てくれ")
 
+# Non-actualised modality, clause-final only: the predicate
+# presents its event as obligation / prohibition / advice /
+# necessity (べきだ, なければならない, てはいけない,
+# ほうがいい, 必要がある), as plan / intention / forecast
+# (予定だ, つもりだ, 見込みだ, 見通しだ, 予想だ, する計画だ),
+# or as an attributed assessment rather than a directly
+# asserted fact (とみられる, とされる, と考えられる).  None
+# of these asserts that the event happened or holds, in any
+# domain, so a plain asserted/negated claim carrying one is a
+# common-cause blind spot.  Position is what keeps precision:
+# the same nouns inside a larger noun phrase (予定表は壁に
+# ある, 結果は予想外だ, そのつもりはなかった) are not
+# clause-final and do not match.  A conditional consequent
+# (降ったら行くべきだ) and a reported obligation stay in
+# their own kinds; only plain claims are failed for this.
+_NON_ACTUALISED_NOUNS = ("予定", "つもり", "見込み", "見通し",
+                         "予想", "予報")
+_NON_ACTUALISED_FINAL = (
+    "なければなりません", "なければならない",
+    "なくてはなりません", "なくてはならない",
+    "なくてはいけません", "なくてはいけない",
+    "ねばなりません", "ねばならない",
+    "ざるを得ません", "ざるを得ない",
+    "てはいけません", "てはいけない",
+    "ではいけません", "ではいけない",
+    "てはなりません", "てはならない",
+    "ではなりません", "ではならない",
+    "てはだめです", "てはだめだ", "てはダメです", "てはダメだ",
+    "ではだめです", "ではだめだ", "ではダメです", "ではダメだ",
+    "ことになっています", "ことになっている",
+    "ことになりました", "ことになった",
+    "必要がありません", "必要がありませんでした",
+    "必要があります", "必要がある",
+    "必要でした", "必要です", "必要だった", "必要だ",
+    "ほうがよかった", "方がよかった",
+    "ほうがいいです", "方がいいです",
+    "ほうがいい", "方がいい", "ほうがよい", "方がよい",
+    "べきではありません", "べきではない", "べきでない",
+    "べきでした", "べきです", "べきだった", "べきだ",
+    "とみられています", "とみられている",
+    "とみられます", "とみられる",
+    "とされています", "とされている",
+    "とされます", "とされる",
+    "と考えられています", "と考えられている",
+    "と考えられます", "と考えられる",
+) + tuple(
+    noun + suffix
+    for noun in _NON_ACTUALISED_NOUNS
+    for suffix in ("でした", "だった", "である", "です", "だ")
+) + _NON_ACTUALISED_NOUNS + ("べき",)
+
+
+def _non_actualised_cue(core: str) -> str | None:
+    """Clause-final non-actualised modality cue, or None."""
+    cue = _final_cue(core, _NON_ACTUALISED_FINAL)
+    if cue:
+        return cue
+    # する計画だ / する方針だ / する意向だ: prospective only
+    # with a verb host; the bare nouns (この計画は大きい) are
+    # ordinary referents and stay plain.
+    match = re.search(
+        r"する(計画|方針|意向)"
+        r"(?:でした|だった|である|です|だ)?"
+        r"(?:が|けど|けれど|し|から|ので|よ|ね)?$", core)
+    if match:
+        return match.group()
+    return None
+
 # Words that merely contain a conditional-looking substring.
 _LEXICAL_MASKS = ("さよなら", "みたらし", "たらこ", "たらい",
                   "ならい事", "かもめ")
@@ -516,12 +588,39 @@ def _negation(core: str) -> tuple[str | None, str | None]:
     return final, embedded
 
 
+# Independent opinion/evaluative predicate check (own lexicon,
+# predicate zone after the topic は only; descriptive 広い/青い
+# excluded, subject-phrase evaluation does not count).
+_OPINION_WORDS = (
+    "すばらし", "素晴らし", "すご", "凄", "最高", "抜群",
+    "優れ", "優秀", "立派", "見事", "幸運", "感動",
+    "楽し", "面白", "おもしろ", "嬉し", "うれし",
+    "美味し", "おいし", "かわい", "可愛", "美し",
+    "綺麗", "きれい", "優し", "ひど", "酷い", "最悪",
+    "残念", "つまらない", "悲し", "寂し", "不振",
+    "不思議", "ダメ", "駄目", "主観", "意見", "感想",
+    "見解", "感じます", "感じました", "気がします",
+    "気がする", "思います", "思いました",
+)
+
+
+def _opinion_cue(core: str) -> str | None:
+    if "は" not in core:
+        return None
+    predicate = core.split("は", 1)[1]
+    for word in _OPINION_WORDS:
+        if word in predicate:
+            return word
+    return None
+
+
 def _categories(span_text: str) -> dict[str, str]:
     """Held-cue categories present in a span: category -> cue.
 
     Categories: fiction, quote, hearsay, speculation, wish,
     conditional, negation (clause-final), embedded_negation,
-    double_negation, question, figurative, imperative.
+    double_negation, question, figurative, imperative,
+    non_actualised_modality, metaphor_suspect.
     """
     found: dict[str, str] = {}
     raw = span_text.strip(" \t　")
@@ -577,12 +676,28 @@ def _categories(span_text: str) -> dict[str, str]:
     cue = _final_cue(core, _IMPERATIVE_FINAL)
     if cue:
         found["imperative"] = cue
+    cue = _non_actualised_cue(core)
+    if cue:
+        found["non_actualised_modality"] = cue
+    cue = _opinion_cue(core)
+    if cue:
+        found["opinion"] = cue
     return found
 
 
 # Cues glued directly to a span's end in the raw text: the span
 # was trimmed just before its held cue.
 _SUFFIX_CUES = (
+    "なければならない", "なくてはならない", "てはいけない",
+    "ことになっている", "必要がある", "ほうがいい",
+    "とみられている", "とみられる", "とされている",
+    "とされる", "と考えられる",
+    "べきではありません", "べきではない",
+    "べきでした", "べきです", "べきだった", "べきだ",
+    "予定でした", "予定です", "予定だった", "予定だ",
+    "つもりでした", "つもりです", "つもりだった", "つもりだ",
+    "見込みです", "見込みだ", "見通しです", "見通しだ",
+    "予想です", "予想だ", "予報です", "予報だ",
     "と言われている", "と言っていた", "と言った", "とのことだ",
     "とのこと", "かもしれない", "かもしれません",
     "みたいだった", "みたいです", "みたいだ", "ようです",
