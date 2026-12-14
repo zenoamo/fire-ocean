@@ -277,6 +277,9 @@ def _pick(scores: dict[str, float]) -> frozenset[str]:
 def _fire_ocean_answer(case: Case, full_signals: bool) -> frozenset[str]:
     if full_signals:
         pages, kwargs = list(case.pages), case.kwargs
+        # Comparison cases are locally authored fixtures whose
+        # metadata is intentionally part of the experiment input.
+        kwargs = {**kwargs, "trust_source_metadata": True}
     else:
         pages = [Page(p.source, p.text) for p in case.pages]
         kwargs = {}
@@ -299,7 +302,7 @@ def _policy_answer(case: Case, policy: str) -> frozenset[str]:
     # defense computes, but decide by their own frozen rule.
     cycle = KnowledgeCycle(
         RelationGraph(), source=lambda term: list(case.pages),
-        **case.kwargs)
+        trust_source_metadata=True, **case.kwargs)
     cycle.learn_term(case.term)
     keys = {}
     for value in values:
