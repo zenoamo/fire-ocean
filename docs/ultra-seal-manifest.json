@@ -1,0 +1,26 @@
+{
+  "aggregate_sha256": "ac7455ba6c445f9915e80ad50764023c9a0be8ea646934bb38daf67fd75fba3b",
+  "created_at": "2026-12-14T03:17:05.805899+00:00",
+  "file_count": 3,
+  "files": [
+    {
+      "bytes": 622,
+      "path": "baseline-2026-12-13.txt",
+      "sha256": "a61a54e2c28f401d397598cba7abc96e568f1c23efd9132f03a9f59a7bc45bb1"
+    },
+    {
+      "bytes": 1234,
+      "path": "baseline.py",
+      "sha256": "a79c1837ae4431a6f06213ea43ebf25e8fd7e8a7cc9dbdef3b94a65b41dcf49a"
+    },
+    {
+      "bytes": 4097,
+      "path": "cases.md",
+      "sha256": "0d9f195cfeb96b5d352f92810b53e36d31ee39b87d0a6a3369643e57e64adbd3"
+    }
+  ],
+  "format": "ultra-seal-manifest-v1",
+  "manifest_sha256": "4d5d1e91222db9a1390eecc186bdc90add407c70df88ec48d758ae7ab18a19bc",
+  "seal_id": "haru-extraction-heldout-v1",
+  "total_bytes": 5953
+}
