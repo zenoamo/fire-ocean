@@ -729,9 +729,14 @@ class KnowledgeCycle:
                  observations: Iterable[Triple | tuple[str, str, str]]
                  | None = None,
                  source_track_record: dict[str, tuple[int, int]]
-                 | None = None) -> None:
+                 | None = None,
+                 trust_source_metadata: bool = False) -> None:
         self.graph = graph if graph is not None else RelationGraph()
         self.source = source
+        # Custom source adapters are untrusted by default.  Metadata
+        # that claims dates, senses, primary sources, or verification
+        # must be explicitly opted into by a trusted local adapter.
+        self.trust_source_metadata = bool(trust_source_metadata)
         self.provenance: dict[tuple[str, str, str], Provenance] = {}
         self.audit_log: list[CycleEvent] = []
         # Triples a human marked wrong: never re-learned from the web.
@@ -804,6 +809,11 @@ class KnowledgeCycle:
         try:
             pages = [p if isinstance(p, Page) else Page("source", p)
                      for p in self.source(term)]
+            if not self.trust_source_metadata:
+                # Strip source-asserted provenance metadata and sanitize
+                # untrusted text before extraction or graph ingestion.
+                from .sources import canonical_page
+                pages = [canonical_page(page) for page in pages]
         except Exception as exc:  # a broken source must not break the cycle
             self._log("lookup", f"{term}: source failed ({exc!r})")
             return report
