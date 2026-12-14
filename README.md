@@ -21,6 +21,34 @@ held-out relational facts using graph context, while graph search
 separately reports what observed structure does or does not support
 the prediction.
 
+## Quickstart
+
+```bash
+pip install -e .          # numpy only; Python >=3.10 (CI 3.10-3.13)
+fire-ocean --version
+haru chat                 # talk to HARU (zero learned parameters)
+haru zero-weight          # audit: learned parameters = 0
+python examples/demo.py
+python examples/haru_conversation_demo.py
+```
+
+## HARU: knowledge that refuses hearsay (zero learned parameters)
+
+HARU is Fire Ocean's knowledge-structuring layer: it separates
+asserted facts from hearsay, conditionals, wishes, speculation,
+opinion, and metaphor; admits only gate-passing claims into memory
+with provenance counted by independent dependency roots; abstains
+instead of guessing; and corrects with history kept. It declares
+**zero learned parameters** — deterministic rules, stdlib only,
+every decision readable and blamable by line number (zero weights
+is not zero prior: the cue lexicon is human prior, disclosed).
+Frozen benchmark v1: FP 0 / precision 1.000 on all suites
+(self-made; prose recovery 0.444 — abstention does the work).
+See [docs/haru.md](docs/haru.md),
+[docs/zero-weight-declaration.md](docs/zero-weight-declaration.md),
+[docs/releases/haru-v0.1.md](docs/releases/haru-v0.1.md), and the
+[docs index](docs/README.md). Changelog: [CHANGELOG.md](CHANGELOG.md).
+
 ## Design philosophy
 
 > 人間が与えるPriorを極限まで最小化・抽象化し、残りの構造は

@@ -1,5 +1,7 @@
 """Fire Ocean: RCS relation graph over a reversible reservoir substrate."""
 
+__version__ = "0.1.0"
+
 from .cycle import FireOceanAgent, RelationalWorld
 from .continual import ContinualLearner, LearningCycleReport
 from .discovery import DiscoveryCandidate, DiscoveryQueue

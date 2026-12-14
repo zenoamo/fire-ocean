@@ -34,3 +34,5 @@ security/build/
 *.zkey
 *.ptau
 *.wtns
+
+examples/haru_trace_spans.json
