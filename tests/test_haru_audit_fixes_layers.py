@@ -390,3 +390,34 @@ def test_p0_2_comitative_to_is_not_hearsay():
     assert claim.kind == "uncertain"
     assert claim.reason == "embedded_negation"
     assert kinds("彼は来ると言った。") == ["reported"]
+
+
+# --- CodeQL py/redos: negation-trailing suffix scan -------------------------
+# The old ^(?:...|から|か|ら|...)*$ regex backtracked exponentially
+# on から repeated (から = か+ら ambiguity): 24 repeats took >7s
+# via analyze() on untrusted text.  The position-DP replacement
+# must accept exactly the same language in polynomial time.
+
+def test_redos_negation_trailing_language_unchanged():
+    from fire_ocean.haru_language import _is_negation_trailing
+    for accepted in ("", "から", "かから", "って言った",
+                     "って言っていたらしい", "かもしれない",
+                     "みたいです", "そうです", "なら", "たら",
+                     "から" * 200):
+        assert _is_negation_trailing(accepted), accepted
+    for rejected in ("からx", "みたいで", "そうで", "た",
+                     "から" * 200 + "x"):
+        assert not _is_negation_trailing(rejected), rejected
+
+
+def test_redos_analyze_adversarial_kara_is_fast():
+    import time
+    start = time.perf_counter()
+    result = analyze("扉は開かなかった" + "から" * 100 + "x。")
+    elapsed = time.perf_counter() - start
+    # Old regex needed ~1s at 20 repeats and grew ~4x per 2 more;
+    # 100 repeats would not finish.  Generous bound, not a benchmark.
+    assert elapsed < 5.0
+    assert [c.kind for c in result.claims] == ["uncertain"]
+    # Ordinary scoped negation still scopes over the clause.
+    assert kinds("扉は開かなかったから、家にいた。")[0] == "negated"

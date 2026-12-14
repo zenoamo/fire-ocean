@@ -325,13 +325,37 @@ def condition_cue_in(text: str) -> Optional[tuple[str, int]]:
 # held-status suffixes (らしい / かもしれない / たら ...).
 # Anything else (来ない人を, 降らないうちに, 行かないで) means
 # the negation is embedded in a modifier, not clause-final.
-_NEGATION_TRAILING = re.compile(
-    r"^(?:です|でした|よ|ね|か|な|けど|けれど|が|し|って|らしい|"
-    r"そうだ|そうです|かもしれない|かもしれません|だろう|でしょう|"
-    r"はずだ|はずです|みたいだ|みたいです|みたい|ようだ|ようです|"
-    r"っぽい|かも|とのことだ|とのことです|と言われている|"
-    r"と言われています|と言われていた|たら|ら|れば|なら|場合|"
-    r"ので|から|ため|のに|くせに|って言った|って言っていた)*$")
+_NEGATION_TRAILING_SUFFIXES = (
+    "です", "でした", "よ", "ね", "か", "な", "けど", "けれど",
+    "が", "し", "って", "らしい", "そうだ", "そうです",
+    "かもしれない", "かもしれません", "だろう", "でしょう",
+    "はずだ", "はずです", "みたいだ", "みたいです", "みたい",
+    "ようだ", "ようです", "っぽい", "かも", "とのことだ",
+    "とのことです", "と言われている", "と言われています",
+    "と言われていた", "たら", "ら", "れば", "なら", "場合",
+    "ので", "から", "ため", "のに", "くせに", "って言った",
+    "って言っていた",
+)
+
+
+def _is_negation_trailing(text: str) -> bool:
+    """True if ``text`` is a sequence of trailing suffixes.
+
+    Position DP instead of a repeated-alternation regex: the
+    suffixes overlap (から = か+ら, って言った vs って), so
+    ``^(?:...|から|...)*$`` backtracks exponentially on
+    untrusted input such as からからから…x (CodeQL py/redos).
+    Reachable positions are at most len(text)+1, so this is
+    polynomial and accepts exactly the same language.
+    """
+    reachable = {0}
+    for pos in range(len(text) + 1):
+        if pos not in reachable:
+            continue
+        for suffix in _NEGATION_TRAILING_SUFFIXES:
+            if text.startswith(suffix, pos):
+                reachable.add(pos + len(suffix))
+    return len(text) in reachable
 _CLASSICAL_NEGATION = re.compile(
     r"([かさたらまばがざだなは]ぬ|(?:く|る|す)まい)"
     r"(?:です|でした|よ|ね|か|らしい|そうだ|だろう|でしょう)?$")
@@ -371,7 +395,7 @@ def _negation_occurrences(text: str) -> tuple[list[str], list[str]]:
                 idx = text.find(cue, idx + 1)
                 continue
             covered.append((idx, end))
-            if _NEGATION_TRAILING.match(text[end:]):
+            if _is_negation_trailing(text[end:]):
                 if cue not in final:
                     final.append(cue)
             elif cue not in embedded:
