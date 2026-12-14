@@ -76,13 +76,15 @@ from .haru_language import (
     DOUBLE_NEGATION_CUES,
     HARU_LANGUAGE_ID,
     PRONOUNS,
-    WISH_CUES,
     analyze,
     condition_cue_in,
     embedded_negation_cues_in,
+    fiction_framing_in,
+    figurative_cues_in,
     hearsay_cues_in,
     modality_cues_in,
     negation_cues_in,
+    wish_cues_in,
 )
 from .haru_provenance import (
     ObservationLike,
@@ -464,15 +466,16 @@ def _held_cues_in(text: str) -> list[tuple[str, str]]:
     condition = condition_cue_in(text)
     if condition is not None:
         found.append(("condition", condition[0]))
-    for cue in WISH_CUES:
-        if cue in text:
-            found.append(("wish", cue))
+    for cue in wish_cues_in(text):
+        found.append(("wish", cue))
+    for cue in figurative_cues_in(text):
+        found.append(("figurative", cue))
+    framing = fiction_framing_in(text)
+    if framing is not None:
+        found.append(("fiction_context", framing))
     for cue in DOUBLE_NEGATION_CUES:
         if cue in text:
             found.append(("double_negation", cue))
-    if re.search(r"(?<!み)たい(?:です|$|と|な)", text) \
-            or text.endswith("たい"):
-        found.append(("wish", "たい"))
     if text.endswith(("か", "かな", "かね", "かしら", "？", "?")):
         found.append(("question", text[-1]))
     return found

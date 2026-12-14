@@ -328,7 +328,10 @@ baseline before this change is recorded in
 - No independent annotation evaluation has been done.
   Tests use invented sentences and check contracts and
   rules, not accuracy on natural text. The sealed held-out
-  extraction set has not been run against HARU.
+  extraction set was run once against HARU (aggregate
+  results only, case texts stay sealed); fixes motivated
+  by its failure categories are developed on invented
+  non-sealed examples, never tuned to sealed cases.
 - Memory is in-process only; checkpoint JSON is the
   persistence format. No indexing beyond linear scans.
 - The validation gate checks invariants, not truth.
@@ -337,19 +340,80 @@ baseline before this change is recorded in
   be verified from declarations alone (mimicry boundary).
   Unspecified provenance is unverified, never assumed
   independent.
-- Time-word-prefixed clauses (`昨日、扉は開いた。`) leave an
-  unknown fragment in layer 1, so the gate HOLDs them out of
-  memory; in-clause time words (`扉は昨日開いた。`) admit
-  cleanly. Known layer-1 limit, not silently papered over.
+- Unmarked copula metaphor (`彼は嵐だ。`) is asserted
+  literally: cue grammar has no safe surface rule for it,
+  and no metaphor dictionary is used. Marker-bearing
+  similes (`まるで…のように`, `〜のように`, `〜みたいに`)
+  are held uncertain (`reason="figurative"`).
+- A conditional discovery scene (`扉を開けたら、猫がいた。`)
+  stays conditional: cue grammar cannot separate the
+  discovery reading from the hypothetical one safely, so
+  the consequent is not recovered as a scene fact.
+- に-phrase roles are not extracted as objects
+  (`彼は東京へ行く電車に乗った。` keeps the whole predicate
+  phrase); に marks location, direction, time, and target,
+  and guessing the role would manufacture structure.
+- Time as a subject modifier is kept in the subject string
+  (`昨日の扉`, `今朝の会議`) with the time word also marked
+  in `time_words`; leading time-only clauses
+  (`昨日、扉は開いた。`) merge into the following claim's
+  span and `time_words` instead of leaving an unknown
+  fragment. Single-character time words inside names
+  (`朝日`, `夜空`, `朝顔`) are never stripped.
+
+## Failure-category fixes (2026-12-14, non-sealed data)
+
+Motivated by aggregate failure categories from the sealed
+held-out evaluation; every fix is developed and tested on
+invented examples (`tests/test_haru_failure_categories.py`),
+with no sealed material read or tuned to.
+
+Fixed:
+
+- Simile markers held figurative (above); purpose `ように`
+  (`泳げるように練習した`) is not figurative.
+- Wish scope: `たい` before adversative/causal connectors
+  (`本を読みたいが、時間がない。` — the `みたい` substring
+  is 読み+たい), wish idioms (`晴れるといいな`,
+  `晴れたらいいな`), and clause-final `願う` forms are held
+  as wishes; adversative `が`/`けど`/`のに` without a comma
+  split clauses when a は-topic follows, so a wish in one
+  clause neither holds nor asserts the other.
+- Relative-clause head nouns: `太郎は昨日買った本を読んだ`
+  keys object `本`; `生徒が書いた作文は面白かった` keys
+  subject `作文`. Bare adjective/verb modifiers
+  (`新しい本`, `読んだ本`) are kept whole to avoid merging
+  distinct objects on a guess.
+- Leading time-only clauses merge into the following claim
+  (above); the gate no longer HOLDs them as unknowns.
+- Quotation with an intervening speaker
+  (`「扉は開いた」と先生は言った。`) is reported, with the
+  speaker as subject. Fiction/dream framing
+  (`物語では、竜は空を飛んだ。`, `夢の中で…`) holds the
+  framed claim uncertain (`reason="fiction_context"`),
+  frame retained as cue; it never supports a real-world
+  hypothesis.
+- Predicate+`と` conditionals (`雨が降ると、家にいる。`,
+  `扉を開けると猫がいた。`) are held conditional;
+  quotative `と` (speech/thought verbs, `によると`) is not.
+- Causal markers inside one clause (`彼は病気のため休んだ`,
+  `風が強かったから窓を閉めた`) and fragment causal
+  prefixes (`雨のため、試合は中止になった。`) record a
+  `cause_refused` proposal instead of absorbing the cause
+  into the predicate/object phrase. Origin `から`
+  (`東京から来た`) and `ため息` are not causal markers.
+  Causation is still never claimed.
+
+Documented as limitations (no safe general rule): unmarked
+copula metaphor, conditional discovery scenes, に-phrase
+object roles, and time-modifier subjects (all above).
 
 ## Next steps (planned, not implemented)
 
-1. Run HARU against the sealed held-out extraction set and
-   report abstention vs confident-error behavior.
-2. Independent evaluation: external annotators, agreement,
+1. Independent evaluation: external annotators, agreement,
    disagreement analysis; evaluator blind spots reported as
    UNVERIFIED, never as success.
-3. Situation semantics and paraphrase handling with
+2. Situation semantics and paraphrase handling with
    false-merge (false-merge) prevention as the primary metric.
 
 

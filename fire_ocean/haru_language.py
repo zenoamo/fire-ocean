@@ -106,7 +106,25 @@ MODALITY_CUES = ("かもしれない", "かもしれません", "だろう", "�
                  "恐れがある", "恐れがあります", "おそれがある",
                  "に違いない", "に間違いない",
                  "しかない", "しかありません")
-WISH_CUES = ("てほしい", "て欲しい", "ほしい", "欲しい")
+WISH_CUES = ("てほしい", "て欲しい", "ほしい", "欲しい",
+             "願っている", "願います", "願った", "願う")
+# Figurative (simile) markers.  A copula metaphor with no
+# marker (彼は嵐だ) is NOT detected: there is no safe surface
+# rule for it, and a metaphor dictionary would be guessing.
+# Marker-bearing similes are held uncertain, never asserted
+# literally.  Purpose ように (泳げるように練習した) is not
+# a simile marker here; only まるで / のように / みたいに.
+FIGURATIVE_CUES = ("まるで", "のように", "みたいに")
+# Fiction / dream framing prefixes.  Content under such a
+# frame is asserted inside the fiction, not in the real
+# world, so a plain claim under the frame is held uncertain
+# with reason "fiction_context" instead of asserted.
+FICTION_FRAMINGS = ("物語の世界では", "物語の中では", "物語の中で",
+                    "物語では", "小説の中では", "小説の中で",
+                    "小説では", "映画の中では", "映画の中で",
+                    "映画では", "劇中では", "劇中で",
+                    "夢の中では", "夢の中で", "作中では",
+                    "フィクションでは")
 CONDITION_CUES = ("場合", "たら", "れば", "なら")
 IMPERATIVE_CUES = ("ください", "下さい", "なさい", "てくれ",
                    "てちょうだい", "て頂戴")
@@ -181,15 +199,59 @@ def _sentences(source: str) -> list[tuple[int, int, bool]]:
 
 
 def _clauses(source: str, start: int, end: int) -> list[tuple[int, int]]:
-    """Split a sentence span on 、 into clause spans."""
+    """Split a sentence span into clause spans.
+
+    Splits on 、 and on adversative connectors without a
+    comma (雨が降ったが明日は晴れた / 降ったけど明日は晴れた):
+    the connector stays at the tail of the first clause, as
+    it does in the comma form.  Adversative が splits only
+    after a predicate-final form and before a は-topic, so
+    subject が (猫が庭にいた) and がっかり never split.
+    """
     out: list[tuple[int, int]] = []
     pos = start
-    for i in range(start, end):
+    i = start
+    while i < end:
         if source[i] == "、":
             s, e = _trim(source, pos, i)
             if s < e:
                 out.append((s, e))
             pos = i + 1
+            i += 1
+            continue
+        split_end = None
+        if source[i] == "が" and i > pos \
+                and source[i - 1] in "ただいる" \
+                and re.match(r"[^、はがをにへとでも]{1,12}は",
+                             source[i + 1:end]):
+            split_end = i + 1
+        elif source.startswith(("けど", "けれど", "のに"), i) \
+                and i > pos:
+            word = "けれど" if source.startswith("けれど", i) \
+                else source[i:i + 2]
+            if re.match(r"[^、はがをにへとでも]{1,12}(?:は|が)",
+                        source[i + len(word):end]):
+                split_end = i + len(word)
+        elif source[i] == "と" and i > pos \
+                and source[i - 1] in "るうくぐすつぬぶむ" \
+                and not source[pos:i].endswith("によると") \
+                and not source.startswith(
+                    ("言", "思", "聞", "話", "書", "決め", "約束",
+                     "のこと", "いい", "き", "時", "ころ", "も",
+                     "は", "して", "いう", "言う"), i + 1):
+            # Conditional と without a comma (扉を開けると
+            # 猫がいた / 本を読むと眠くなる).  Quotative と
+            # before speech/thought verbs and によると are
+            # excluded above.
+            split_end = i + 1
+        if split_end is not None:
+            s, e = _trim(source, pos, split_end)
+            if s < e:
+                out.append((s, e))
+            pos = split_end
+            i = split_end
+            continue
+        i += 1
     s, e = _trim(source, pos, end)
     if s < e:
         out.append((s, e))
@@ -263,6 +325,15 @@ def hearsay_cues_in(text: str) -> list[str]:
     if not cues and re.search(
             r"って(?:です|よ|ね|か)?$", text):
         cues.append("って")
+    # Quoted speech with an intervening speaker:
+    # 「扉は開いた」と先生は言った.  The cue recorded is the
+    # exact matched substring, so it stays inside the span.
+    quote = re.search(
+        r"[」』]と[^、]{0,12}?"
+        r"(?:言っていた|言った|話した|聞いた|叫んだ|答えた|"
+        r"書いている|書いた|述べた)", text)
+    if quote and quote.group() not in cues:
+        cues.append(quote.group())
     return cues
 
 
@@ -287,6 +358,71 @@ def modality_cues_in(text: str) -> list[str]:
                 cues.append(cue)
         elif cue in text:
             cues.append(cue)
+    return cues
+
+
+def figurative_cues_in(text: str) -> list[str]:
+    """Simile markers (まるで / のように / みたいに).
+
+    Purpose ように without の/まるで (泳げるように練習した)
+    is not figurative.  Unmarked copula metaphor (彼は嵐だ)
+    has no surface cue and is a documented limitation.
+    """
+    return [cue for cue in FIGURATIVE_CUES if cue in text]
+
+
+def fiction_framing_in(text: str) -> Optional[str]:
+    """Fiction/dream framing prefix of a clause, or ``None``."""
+    stripped = text.lstrip("「『")
+    for framing in FICTION_FRAMINGS:
+        if stripped.startswith(framing):
+            return framing
+    return None
+
+
+_WISH_IDIOM = re.compile(
+    r"(?:といい|ばいい|たらいい)(?:な|ね|のに)")
+_WISH_TAI_FOLLOW = ("が", "けど", "けれど", "し", "のに",
+                    "から", "ので")
+
+
+def wish_cues_in(text: str) -> list[str]:
+    """Wish cues, position-restricted (authoritative).
+
+    たい is a wish before adversative/causal connectors even
+    when the verb stem ends in み (本を読みたいが時間がない:
+    the みたい substring is 読み+たい, not the simile
+    suffix).  みたいです/みたいな stay ambiguous between
+    desire and simile and are left to modality.  願う forms
+    count only clause-finally or before a connector, so a
+    generic modifier (平和を願う人) is not a wish claim.
+    """
+    cues: list[str] = []
+    for cue in ("てほしい", "て欲しい", "ほしい", "欲しい"):
+        if cue in text:
+            cues.append(cue)
+    idiom = _WISH_IDIOM.search(text)
+    if idiom:
+        cues.append(idiom.group())
+    if re.search(r"願(?:っている|います|った|う)"
+                 r"(?:です|が|けど|けれど|し|のに|から|ので|と|$)",
+                 text):
+        for cue in ("願っている", "願います", "願った", "願う"):
+            if cue in text:
+                cues.append(cue)
+                break
+    idx = text.find("たい")
+    while idx >= 0:
+        after = text[idx + 2:]
+        before = text[idx - 1] if idx > 0 else ""
+        if after.startswith(_WISH_TAI_FOLLOW) \
+                or (before != "み" and (
+                    not after
+                    or after.startswith(("です", "と", "な")))):
+            if "たい" not in cues:
+                cues.append("たい")
+            break
+        idx = text.find("たい", idx + 1)
     return cues
 
 
@@ -317,6 +453,22 @@ def condition_cue_in(text: str) -> Optional[tuple[str, int]]:
                     best = (cue, idx)
                 break
             idx = text.find(cue, idx + 1)
+    # Predicate + と、 is a conditional/habitual connective
+    # (雨が降ると、家にいる), held like たら.  Quotative and
+    # comitative と follow nouns/quotes, not a dictionary-form
+    # predicate, and do not match.  A discovery scene
+    # (扉を開けると猫がいた) is held too: cue grammar cannot
+    # separate it from the habitual reading safely.
+    match = re.search(
+        r"(?:る|う|く|ぐ|す|つ|ぬ|ぶ|む)と"
+        r"(?!(?:言|思|聞|話|書|決め|約束|のこと|いい|き|時|"
+        r"ころ|も|は|して|いう|言う))", text)
+    if match and text[:match.end()].endswith("によると"):
+        match = None
+    if match:
+        idx = text.find("と", match.start())
+        if best is None or idx < best[1]:
+            best = ("と", idx)
     return best
 
 
@@ -434,12 +586,45 @@ def content_polarity(text: str) -> int:
 # Structural split: shortest は/が, nominal predicates, objects
 # ---------------------------------------------------------------------------
 
+def _head_noun(phrase: str) -> str:
+    """Head noun of a relative-clause-modified phrase.
+
+    昨日買った本 -> 本, 生徒が書いた作文 -> 作文,
+    駅で買った切符 -> 切符.  Only when the modifier is a
+    verb form (た/る) carrying its own particle or adverbial
+    material; a bare adjective (新しい本) or bare verb
+    modifier (読んだ本) is kept whole, so distinct modified
+    objects are not merged on a guess.  The full phrase
+    remains in the claim span either way.
+    """
+    match = re.match(
+        r"^(.{2,}?(?:た|る))([^はがをにへとでも、]{1,8})$", phrase)
+    if not match:
+        return phrase
+    modifier, head = match.group(1), match.group(2)
+    if any(p in modifier for p in "がをにでへと") \
+            or any(modifier.startswith(w) for w in TIME_WORDS
+                   if len(w) > 1):
+        return head
+    return phrase
+
+
 def _split_subject(text: str) -> tuple[Optional[str], str]:
     """Shortest は/が split: earliest topic/subject particle wins.
+
+    Exception: when a は-topic contains an embedded が
+    relative clause (生徒が書いた作文は面白かった), the
+    topic boundary is は and the subject is the head noun
+    (作文), not the embedded subject (生徒).
 
     Returns (subject, rest); subject is None when no particle
     split exists (omitted subject -- never invented).
     """
+    ha = text.find("は")
+    if 0 < ha <= 32 and "が" in text[:ha]:
+        subject = _head_noun(text[:ha])
+        if subject and "、" not in subject:
+            return subject, text[ha + 1:]
     best: Optional[int] = None
     for particle in ("は", "が"):
         idx = text.find(particle)
@@ -449,7 +634,7 @@ def _split_subject(text: str) -> tuple[Optional[str], str]:
             best = idx
     if best is None or best > 24:
         return None, text
-    subject = text[:best]
+    subject = _head_noun(text[:best])
     # A leading multi-character time word is not part of the
     # subject (昨日扉は -> 扉).  Single-character 朝/昼/夜/晩
     # are never stripped: 朝日/朝顔/夜空/昼間 are names, and
@@ -491,9 +676,47 @@ def _structural(text: str) -> tuple[Optional[str], Optional[str],
         if ending in ("だ", "だった") and rest.endswith("ん" + ending):
             continue
         if rest.endswith(ending) and len(rest) > len(ending):
-            return subject, ending, rest[:-len(ending)]
+            return subject, ending, _head_noun(rest[:-len(ending)])
     obj, predicate = _split_object(rest)
+    if obj is not None:
+        obj = _head_noun(obj)
     return subject, (predicate or None), obj
+
+
+def _is_time_only_clause(text: str) -> bool:
+    """True for a clause that is only a time expression.
+
+    昨日 / 朝 / 昨日の朝 / 今朝に / 今日は.  Single-character
+    朝/昼/夜/晩 count only as the whole clause (or の-linked
+    segment), never inside a name: 朝日/夜空 are not
+    time-only clauses.
+    """
+    words = sorted(TIME_WORDS + ("晩",), key=len, reverse=True)
+    pattern = "(?:" + "|".join(re.escape(w) for w in words) + ")"
+    return re.fullmatch(
+        pattern + r"(?:の" + pattern + r")*(?:に|は)?",
+        text) is not None
+
+
+def _internal_causal_cue(text: str) -> Optional[str]:
+    """Causal marker inside one clause, or ``None``.
+
+    彼は病気のため休んだ (ため), 雨が降ったので家にいた
+    (ので), 風が強かったから窓を閉めた (reason-から).
+    Clause-final markers are handled by the pending-relation
+    path, not here.  ため息 (sigh) and origin から (東京から
+    来た) are not causal markers.
+    """
+    if re.search(r"(?<=[一-龯ぁ-んァ-ヶ])ため"
+                 r"(?!息|ら)(?=[一-龯ぁ-んァ-ヶ])", text):
+        return "ため"
+    if re.search(r"(?:た|だ|い|る|ない|ます|です)ので(?=.)",
+                 text):
+        return "ので"
+    if re.search(r"(?:た|だ|い|る|ない|ます|です)から(?=.)",
+                 text):
+        return "から"
+    return None
 
 
 def _is_fragment(text: str) -> bool:
@@ -548,27 +771,56 @@ class _Analyzer:
                     ))
                 idx = text.find(pronoun, idx + len(pronoun))
 
-    def _base(self, start: int, end: int, text: str) -> dict:
-        subject, predicate, obj = _structural(text)
+    def _base(self, start: int, end: int, text: str,
+              span_start: Optional[int] = None,
+              structural_text: Optional[str] = None) -> dict:
+        subject, predicate, obj = _structural(
+            structural_text if structural_text is not None else text)
         if subject in PRONOUNS:
             subject = None  # unresolved reference, not a subject
         elif subject and subject not in self.explicit_subjects:
             self.explicit_subjects.append(subject)
+        span_start = start if span_start is None else span_start
         return {
-            "span": _span(self.source, start, end),
-            "evidence_id": self._evidence(start, end),
+            "span": _span(self.source, span_start, end),
+            "evidence_id": self._evidence(span_start, end),
             "subject": subject,
             "predicate": predicate,
             "object": obj,
-            "time_words": _time_words(text),
+            "time_words": _time_words(self.source[span_start:end]),
         }
 
     def classify(self, start: int, end: int,
-                 is_question: bool = False) -> Claim:
-        """Classify one clause span into exactly one claim."""
+                 is_question: bool = False,
+                 prefix_start: Optional[int] = None,
+                 prefix_cue: Optional[str] = None) -> Claim:
+        """Classify one clause span into exactly one claim.
+
+        ``prefix_start`` merges a preceding time-only or
+        fiction-framing clause (昨日、 / 物語では、) into this
+        claim's span, so its time words / framing cue are
+        retained on the claim instead of becoming a separate
+        unknown fragment.  ``prefix_cue`` is the fiction
+        framing text when the merged prefix is a frame.
+        """
         text = self.source[start:end]
-        base = self._base(start, end, text)
-        self._register_references(start, end)
+        # Structural text strips a fiction frame or a quoted
+        # segment so subject extraction sees the framed /
+        # speaking clause, not the frame or the quote content.
+        structural_text = text
+        framing = fiction_framing_in(text)
+        if framing is not None:
+            rest = text[len(framing):].lstrip("、")
+            if rest:
+                structural_text = rest
+        elif text.startswith(("「", "『")) and "」と" in text:
+            structural_text = text.split("」と", 1)[1] or text
+        base = self._base(start, end, text,
+                          span_start=prefix_start,
+                          structural_text=structural_text)
+        self._register_references(
+            prefix_start if prefix_start is not None else start,
+            end)
 
         def held(cls, _base=None, **kw) -> Claim:
             claim = cls(**(_base or base), **kw)
@@ -625,6 +877,18 @@ class _Analyzer:
                     break
             return claim
 
+        # Wish idioms (晴れるといいな / 晴れたらいいな) are
+        # wishes, not plain conditions: check before the
+        # condition branch so たらいいな is not held merely
+        # as a conditional scene.
+        wishes = wish_cues_in(text)
+        if any(cue in text for cue in
+               ("といいな", "といいね", "ばいいな", "ばいいね",
+                "たらいいな", "たらいいね", "といいのに",
+                "ばいいのに", "たらいいのに")):
+            return held(UncertainClaim, cues=tuple(wishes),
+                        reason="wish", polarity=held_polarity)
+
         # Conditions: consequent retained, nothing asserted.
         # Polarity records a scoped negation in the condition
         # (開かなかったら) or, failing that, the consequent.
@@ -660,14 +924,29 @@ class _Analyzer:
             return held(UncertainClaim, cues=tuple(double),
                         reason="double_negation", polarity=0)
 
-        # Wishes are held, not asserted.  たい excludes みたい.
-        wishes = _find_cues(text, WISH_CUES)
-        if re.search(r"(?<!み)たい(?:です|。|$|と|な)", text) or \
-                text.endswith("たい"):
-            wishes.append("たい")
+        # Wishes are held, not asserted (wish_cues_in is the
+        # position-restricted authority; see its docstring).
         if wishes:
             return held(UncertainClaim, cues=tuple(wishes),
                         reason="wish", polarity=held_polarity)
+
+        # Fiction/dream framing: content asserted inside the
+        # frame is not asserted in the real world.  Held
+        # uncertain with the frame retained as the cue.
+        fiction_cue = prefix_cue or framing
+        if fiction_cue is not None:
+            return held(UncertainClaim, cues=(fiction_cue,),
+                        reason="fiction_context",
+                        polarity=held_polarity)
+
+        # Simile markers: held figurative, never asserted
+        # literally.  Unmarked metaphor is undetectable by
+        # cue grammar (documented limitation).
+        figurative = figurative_cues_in(text)
+        if figurative:
+            return held(UncertainClaim, cues=tuple(figurative),
+                        reason="figurative",
+                        polarity=held_polarity)
 
         # Epistemic modality / speculation: uncertain, no
         # probability attached.  に違いない (certainty) and
@@ -749,7 +1028,10 @@ class _Analyzer:
 
         last: Optional[Claim] = previous
         pending_connective: Optional[str] = None
-        for clause_start, clause_end in clauses:
+        pending_prefix_start: Optional[int] = None
+        pending_prefix_cue: Optional[str] = None
+        pending_causal_cue: Optional[str] = None
+        for index, (clause_start, clause_end) in enumerate(clauses):
             clause_text = self.source[clause_start:clause_end]
             connective = None
             for word in LEADING_CONNECTIVES:
@@ -766,7 +1048,55 @@ class _Analyzer:
             if connective is None:
                 connective = pending_connective
             pending_connective = None
-            claim = self.classify(clause_start, clause_end, is_question)
+            # Prefix clauses merge into the following claim's
+            # span instead of becoming unknown fragments:
+            # time-only (昨日、扉は開いた), fiction framing
+            # (物語では、竜は飛んだ), and fragment causal
+            # phrases (雨のため、試合は中止になった).  The
+            # merged claim retains the time words / frame cue
+            # / cause_refused proposal; nothing is asserted
+            # that was not asserted in the main clause.
+            if index < len(clauses) - 1:
+                causal_tail = None
+                if _is_fragment(clause_text) and clause_text.endswith(
+                        ("ため", "ので")):
+                    causal_tail = clause_text[-2:]
+                if _is_time_only_clause(clause_text) \
+                        or clause_text in FICTION_FRAMINGS \
+                        or causal_tail is not None:
+                    if pending_prefix_start is None:
+                        pending_prefix_start = clause_start
+                    if clause_text in FICTION_FRAMINGS:
+                        pending_prefix_cue = clause_text
+                    if causal_tail is not None:
+                        pending_causal_cue = causal_tail
+                    continue
+            claim = self.classify(
+                clause_start, clause_end, is_question,
+                prefix_start=pending_prefix_start,
+                prefix_cue=pending_prefix_cue)
+            if pending_causal_cue is not None:
+                self.proposals.append(RelationProposal(
+                    relation="cause_refused",
+                    source_evidence_id=claim.evidence_id,
+                    target_evidence_id=claim.evidence_id,
+                    cue=pending_causal_cue))
+                pending_causal_cue = None
+            pending_prefix_start = None
+            pending_prefix_cue = None
+            # Causal marker inside a single clause (彼は病気の
+            # ため休んだ / 風が強かったから窓を閉めた): the
+            # cause is not absorbed silently into the object /
+            # predicate phrase; a cause_refused proposal is
+            # recorded on the claim itself.  Causation is
+            # still never claimed.
+            internal_causal = _internal_causal_cue(clause_text)
+            if internal_causal is not None:
+                self.proposals.append(RelationProposal(
+                    relation="cause_refused",
+                    source_evidence_id=claim.evidence_id,
+                    target_evidence_id=claim.evidence_id,
+                    cue=internal_causal))
             if last is not None and connective is not None:
                 if connective in ("だから", "それで"):
                     self.proposals.append(RelationProposal(
@@ -787,6 +1117,13 @@ class _Analyzer:
             if tail.endswith(("ので", "ため")):
                 self._pending_relation = ("cause_refused", claim,
                                           tail[-2:])
+            elif re.search(r"(?:た|だ|い|る|ない|ます|です)から$",
+                           tail):
+                # Reason-から clause tail (風が強かったから、
+                # 窓を閉めた).  Origin から (東京から) follows
+                # a noun and does not match.
+                self._pending_relation = ("cause_refused", claim,
+                                          "から")
             elif tail.endswith("てから"):
                 self._pending_relation = ("temporally_after", claim,
                                           "てから")
