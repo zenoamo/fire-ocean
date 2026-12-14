@@ -12,7 +12,7 @@ requires-python = ">=3.10"
 dependencies = ["numpy>=1.24,<3"]
 
 [project.optional-dependencies]
-dev = ["pytest>=7,<10"]
+dev = ["pytest>=7,<10", "ruff>=0.8,<1", "mypy>=1.10,<3"]
 # OKU only. The default install stays numpy-only.
 oku = ["psutil>=5.9", "pytest>=7,<10"]
 
@@ -24,3 +24,77 @@ include = ["fire_ocean*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# Static analysis: see docs/static-analysis.md for rationale, the
+# scoped commands, and the phased-adoption status. The config is
+# deliberately scoped to the HARU / Ultra Seal modules first; it
+# does not yet gate the legacy fire_ocean modules.
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+
+[tool.ruff.lint]
+# E pycodestyle errors, F pyflakes (unused/undefined), I import
+# sorting, UP pyupgrade to the py310 floor, B bugbear (mutable
+# defaults, zip without strict=, ...), SIM simplifications.
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = [
+    # Nested ifs in the HARU checkers mirror separate spec clauses
+    # and carry the explanatory comment for the inner condition;
+    # collapsing them trades that structure for no behaviour gain.
+    "SIM102",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["fire_ocean"]
+
+[tool.mypy]
+python_version = "3.10"
+# Default `mypy` run checks only these modules. Widen `files`
+# module-by-module as legacy modules are annotated; do not widen
+# it to the whole package in one step (see docs).
+files = "fire_ocean/haru_*.py,fire_ocean/ultra_seal.py"
+# Imported legacy modules are still read for their signatures, so
+# call-site errors in HARU code are reported, but errors inside
+# those legacy modules are not. Explicitly listed files above are
+# always fully checked, including HARU modules importing each
+# other. Remove this once `files` covers the whole package.
+follow_imports = "silent"
+# Third-party imports without stubs (or not installed in a minimal
+# environment) must not drown HARU findings; ruff's F rules still
+# catch undefined names. Trade-off documented in the docs.
+ignore_missing_imports = true
+warn_unused_configs = true
+show_error_codes = true
+pretty = false
+
+# Strict for the modules this config gates. `strict` turns on
+# disallow_untyped_defs, disallow_any_generics, warn_return_any,
+# warn_unused_ignores, strict_equality, extra_checks, etc.
+# Modules are enumerated because mypy override patterns only allow
+# `*` as a whole dotted component (`fire_ocean.haru_*` is invalid);
+# add new HARU modules here as well as to `files` coverage above.
+[[tool.mypy.overrides]]
+module = [
+    "fire_ocean.haru_api",
+    "fire_ocean.haru_backward",
+    "fire_ocean.haru_context",
+    "fire_ocean.haru_eval",
+    "fire_ocean.haru_external",
+    "fire_ocean.haru_gate",
+    "fire_ocean.haru_graph_adapter",
+    "fire_ocean.haru_independent",
+    "fire_ocean.haru_knowledge",
+    "fire_ocean.haru_language",
+    "fire_ocean.haru_learning",
+    "fire_ocean.haru_memory",
+    "fire_ocean.haru_ops",
+    "fire_ocean.haru_planning",
+    "fire_ocean.haru_provenance",
+    "fire_ocean.haru_reason",
+    "fire_ocean.haru_signed",
+    "fire_ocean.haru_structure",
+    "fire_ocean.haru_types",
+    "fire_ocean.ultra_seal",
+]
+strict = true

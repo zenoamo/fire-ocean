@@ -1,0 +1,874 @@
+"""HARU independent checker: a second, separate opinion.
+
+Why this exists: the validation gate (``haru_gate``) re-checks a
+language result largely by recomputing it with the same layer-1 /
+layer-2 code that produced it (``haru_language.analyze`` /
+``haru_structure.organize``) and by calling that code's cue
+helpers.  That catches tampering, but it cannot catch a
+*common-cause* failure: if the shared cue grammar has a blind
+spot (a hearsay/speculation/wish/conditional/fiction cue it does
+not recognise, a span trimmed so the cue falls outside), the
+producer and the recomputation agree on the wrong answer and the
+gate PASSes a held claim as plainly asserted.
+
+This module is the deliberately redundant second implementation.
+Import boundary (enforced by a test that parses this file's
+imports): it must NOT import ``haru_language`` or
+``haru_structure`` -- not their cue lists, not their helpers, not
+``analyze``/``organize``.  Importing the plain data classes from
+``haru_types`` is allowed (they carry no classification logic).
+Everything else here -- cue inventories, position rules, the
+evidence-id formula -- is re-derived from the specification in
+``docs/haru.md`` / the ``haru_types`` docstrings and written
+separately, in a simpler style, so that a bug in the main grammar
+is unlikely to be duplicated here in the same place.
+
+What it checks, from the raw source text and the result object
+alone:
+
+- span integrity: every span is the exact raw substring at its
+  offsets, and subject/predicate/object/condition/consequent/
+  source_hint/cues/time_words are substrings of their span;
+- evidence ids recomputed from the spec formula
+  ``"ev:" + sha256(f"{start}:{end}\\n{source_text}")[:16]``;
+- kind/modality/polarity consistency against its own table, and
+  the claim's Python type matching its kind;
+- held-cue discipline: an asserted/negated claim's span must not
+  contain hearsay, speculation, wish, conditional, fiction/quote
+  framing, question, figurative, imperative or double-negation
+  cues (own cue lists, position-aware -- see below); a negated
+  claim must carry clause-final negation; a reported claim must
+  carry a hearsay/quote cue; a conditional claim must carry a
+  conditional cue and no wish/hearsay upgrade; an uncertain claim
+  must carry some recognisable held cue, else UNVERIFIED;
+- trimmed-framing discipline: framing that sits immediately
+  outside an asserted/negated span in the same sentence (a
+  fiction/hearsay/conditional prefix clause, an unmatched quote
+  opening, a held cue or speech attribution glued to the span's
+  end) still scopes over the span and FAILs it.  This is the
+  span-trimming blind spot: dropping ``物語では、`` or a trailing
+  ``らしい`` from the span does not make the remainder asserted.
+
+Position awareness (precision, so clean claims are not failed):
+cues count where they grammatically scope, not as bare
+substrings.  ``買ってきた`` (verb te-form) is not clause-final
+hearsay ``って``; ``かもめ`` is not speculation ``かも``;
+``たらこ``/``さよなら`` are not conditionals; lexical ``危ない``/
+``少ない`` is not negation (``危なくない`` is); wish ``読みたい``
+is not speculation ``みたいだ`` (the ``みたい`` substring spans
+the verb stem ``読み`` + ``たい``; speculation needs the copula
+or a dictionary-form host, wish is clause-final ``たい``);
+purpose ``泳げるように練習した`` is not simile ``嵐のように``
+(only ``のように``/``みたいに``/``まるで`` are figurative);
+embedded attributive ``読みたい本`` is not a clause-final wish.
+
+Decision semantics match the gate: PASS / FAIL / HOLD (unknown
+or ambiguous/unresolved material, or no claims) / UNVERIFIED
+(the check could not be run, e.g. malformed input or an
+uncertain claim with no recognisable held cue) / NA (a sub-check
+does not apply).  Overall: FAIL > HOLD > UNVERIFIED > PASS.
+The checker never raises on malformed objects.
+
+Honest limits: this is still a closed surface-cue grammar over
+Japanese strings, written from the same specification as the
+main layer.  It removes the *shared-code* common cause, not the
+*shared-spec* one: a construction neither grammar knows about
+can still pass both.  A PASS means "no held cue this checker
+recognises scopes over a plain claim", not "the claim is true".
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any, TypeGuard
+
+from .haru_types import (
+    AssertedClaim,
+    ConditionalClaim,
+    NegatedClaim,
+    ReportedClaim,
+    UncertainClaim,
+    Unknown,
+)
+
+PASS = "PASS"
+FAIL = "FAIL"
+UNVERIFIED = "UNVERIFIED"
+HOLD = "HOLD"
+NA = "NA"
+
+# The language-layer id from the spec; a literal here, not an
+# import, so a renamed id upstream is caught rather than followed.
+_EXPECTED_LANGUAGE_ID = "haru-language-v1"
+
+# Own kind table, from the spec: kind -> (claim type, modality,
+# allowed polarities).
+_KIND_TABLE = {
+    "asserted": (AssertedClaim, "asserted", {1}),
+    "negated": (NegatedClaim, "asserted", {-1}),
+    "reported": (ReportedClaim, "reported", {-1, 1}),
+    "conditional": (ConditionalClaim, "conditional", {-1, 0}),
+    "uncertain": (UncertainClaim, "uncertain", {-1, 0}),
+    "unknown": (Unknown, "held", {0}),
+}
+
+
+@dataclass(frozen=True)
+class IndependentCheck:
+    """One independently falsifiable check (gate-shaped)."""
+
+    name: str
+    status: str  # PASS | FAIL | UNVERIFIED | HOLD | NA
+    reason: str = ""
+    evidence_ids: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "status": self.status,
+            "reason": self.reason,
+            "evidence_ids": list(self.evidence_ids),
+        }
+
+
+@dataclass(frozen=True)
+class IndependentReport:
+    """Independent-checker decision plus every check behind it."""
+
+    decision: str  # PASS | FAIL | UNVERIFIED | HOLD
+    checks: tuple[IndependentCheck, ...]
+
+    @property
+    def counts(self) -> dict[str, int]:
+        counts = {PASS: 0, FAIL: 0, UNVERIFIED: 0, HOLD: 0, NA: 0}
+        for check in self.checks:
+            counts[check.status] = counts.get(check.status, 0) + 1
+        counts["total"] = len(self.checks)
+        counts["applicable"] = len(self.checks) - counts[NA]
+        return counts
+
+    def check(self, name: str) -> IndependentCheck | None:
+        for check in self.checks:
+            if check.name == name:
+                return check
+        return None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "decision": self.decision,
+            "counts": self.counts,
+            "checks": [c.to_dict() for c in self.checks],
+        }
+
+
+def _report(checks: Iterable[IndependentCheck]) -> IndependentReport:
+    checks = tuple(checks)
+    statuses = {c.status for c in checks}
+    if FAIL in statuses:
+        decision = FAIL
+    elif HOLD in statuses:
+        decision = HOLD
+    elif UNVERIFIED in statuses:
+        decision = UNVERIFIED
+    else:
+        decision = PASS
+    return IndependentReport(decision=decision, checks=checks)
+
+
+def _is_int(value: Any) -> TypeGuard[int]:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _evidence_id(source_text: str, start: int, end: int) -> str:
+    """Spec formula, reimplemented: hash of offsets + full source."""
+    digest = hashlib.sha256(
+        f"{start}:{end}\n{source_text}".encode()).hexdigest()
+    return f"ev:{digest[:16]}"
+
+
+# ---------------------------------------------------------------------------
+# Own cue inventories (from the spec, position rules below)
+# ---------------------------------------------------------------------------
+
+# Fiction / dream framing: content under the frame is asserted
+# inside the fiction, not in the real world.
+_FICTION_MARKERS = (
+    "物語の世界では", "物語の中では", "物語の中で", "物語では",
+    "小説の中では", "小説の中で", "小説では",
+    "映画の中では", "映画の中で", "映画では",
+    "劇中では", "劇中で", "夢の中では", "夢の中で",
+    "作中では", "フィクションでは",
+)
+
+# Hearsay phrases that scope wherever they appear in the clause.
+_HEARSAY_PHRASES = (
+    "によると", "と言われている", "と言われています",
+    "と言われていた", "と言われ", "とのことだ", "とのことです",
+    "とのこと", "との噂", "との話",
+    "と言っていた", "と言った", "と話した", "と聞いた", "と述べた",
+    "って言っていた", "って言った", "って聞いた", "って言う",
+)
+# Hearsay only clause-finally (before an adversative tail):
+# って as a verb te-form (買ってきた) must not match.
+_HEARSAY_FINAL = ("んだって", "そうです", "そうだ", "らしい",
+                  "だって", "って")
+
+_SPECULATION_PHRASES = (
+    "かもしれません", "かもしれない", "に間違いない", "に違いない",
+    "可能性がある", "恐れがあります", "恐れがある", "恐れがあった",
+    "おそれがある", "しかありません", "しかない",
+    "と思われる", "と思う", "って思う",
+)
+_SPECULATION_FINAL = (
+    "でしょう", "だろう", "はずです", "はずだ", "はずだった",
+    "ようです", "ようだった", "ようだ", "っぽかった", "っぽい",
+    "かもね", "かもよ", "かもな", "かも",
+)
+
+_WISH_PHRASES = (
+    "たらいいのに", "ればいいのに", "たらいいな", "ればいいな",
+    "といいな", "といいね", "ばいいのに",
+    "てほしい", "て欲しい",
+)
+_WISH_FINAL = (
+    "願っている", "願います", "願った", "願う",
+    "ほしいです", "欲しいです", "ほしいな", "欲しいな",
+    "ほしい", "欲しい",
+    "たくなった", "たくない", "たかった", "たいです",
+    "たいな", "たいね", "たい",
+)
+
+_DOUBLE_NEGATION = (
+    "ないわけではない", "ずにはいられない", "ないことはない",
+    "なくはない",
+)
+
+# Clause-final negation, longest first.  Classical らぬ/行くまい
+# forms included; lexical-ない adjectives are masked before this.
+_NEGATION_FINAL = (
+    "ではありませんでした", "ではありません", "ではない",
+    "じゃなかった", "じゃない", "くなかった", "なかった",
+    "ませんでした", "ません", "くない", "ない",
+    "らぬ", "かぬ", "さぬ", "せぬ", "くまい", "るまい", "すまい",
+)
+
+# i-adjectives whose dictionary form contains ない without
+# negation.  Their real negation is stem + くない (危なくない),
+# which contains no lexical form as a substring and still counts.
+_LEXICAL_NAI = (
+    "申し訳ない", "とんでもない", "つまらない", "情けない",
+    "だらしない", "くだらない", "さりげない", "何気ない",
+    "あどけない", "仕方ない", "しかたない", "問題ない",
+    "関係ない", "危ない", "少ない",
+)
+
+_FIGURATIVE = ("まるで", "のように", "みたいに")
+_IMPERATIVE_FINAL = ("てちょうだい", "てください", "て下さい",
+                     "なさい", "てくれ")
+
+# Words that merely contain a conditional-looking substring.
+_LEXICAL_MASKS = ("さよなら", "みたらし", "たらこ", "たらい",
+                  "ならい事", "かもめ")
+
+# Adversative / connective tails a clause-final cue may carry
+# inside its span (来るそうだが / 読みたいが / 来ないから), plus
+# a polite です glued to the cue (来ないです / らしいです).
+_FINAL_TAIL = r"(?:です)?(?:が|けど|けれど|し|から|ので|よ|ね)?$"
+
+
+def _mask(text: str, words: Iterable[str]) -> str:
+    for word in words:
+        text = text.replace(word, "〇" * len(word))
+    return text
+
+
+def _final_cue(core: str, cues: Iterable[str]) -> str | None:
+    """First cue sitting clause-finally in ``core`` (tail allowed)."""
+    for cue in cues:
+        if re.search(re.escape(cue) + _FINAL_TAIL, core):
+            return cue
+    return None
+
+
+def _phrase_cue(core: str, cues: Iterable[str]) -> str | None:
+    for cue in cues:
+        if cue in core:
+            return cue
+    return None
+
+
+def _speculation_mitai(core: str) -> str | None:
+    """Speculation みたい, distinguished from wish 読みたい.
+
+    ``読みたい`` contains the substring ``みたい`` across the
+    verb stem (読み) + wish suffix (たい).  Speculation みたい
+    instead hosts on a dictionary-form verb / noun / adjective
+    and takes a copula (みたいだ/みたいです/みたいだった),
+    continues as みたいで, modifies a noun (みたいな人だ), or
+    stands bare after a dictionary ending (来るみたい).  A bare
+    final みたい after a kanji verb stem (読みたい/飲みたい)
+    is the wish suffix, not speculation.
+    """
+    match = re.search(
+        r"みたい(?:だった|です|だ|で)(?:が|けど|けれど|し)?$", core)
+    if match:
+        # 読みたいです (stem 読み + たいです) also matches
+        # みたいです on the surface; the preceding character
+        # decides: a dictionary ending / copula / i-adjective
+        # host is speculation, a bare verb stem is wish.  A noun
+        # host (子供みたいです) is surface-ambiguous with a
+        # kanji-stem wish; both are held, so labelling it
+        # speculation still blocks a plain assertion.
+        before = core[:match.start()]
+        if core[match.start():].startswith("みたいです") and before \
+                and before[-1] not in "るうくぐすつぬぶむいだ" \
+                and re.search(r"[をにへ][^をにへはが]{1,4}$", before):
+            return None  # 本を読みたいです: wish, handled there
+        return match.group()
+    if re.search(r"みたいな[^、。]{1,8}(?:だ|です)$", core):
+        return "みたいな"
+    match = re.search(r"([るうくぐすつぬぶむいだ])みたい$", core)
+    if match:
+        return "みたい"
+    return None
+
+
+def _wish_tai(core: str) -> str | None:
+    """Clause-final wish たい, excluding speculation みたいだ."""
+    cue = _final_cue(core, _WISH_FINAL)
+    if cue is None:
+        return None
+    if cue.startswith("たい") or cue in ("たかった", "たくない",
+                                         "たくなった"):
+        # みたいだ/みたいです/みたいだった: the たい belongs
+        # to speculation みたい + copula, not to a wish suffix
+        # (読みたいだ is ungrammatical; 読みたいです is the one
+        # surface-ambiguous case, resolved in _speculation_mitai
+        # by the object-particle context -- if that returned a
+        # speculation cue, do not also claim a wish).
+        if _speculation_mitai(core) is not None:
+            return None
+    return cue
+
+
+def _conditional_cue(core: str) -> str | None:
+    """Conditional たら/れば/なら/場合/と, position-aware.
+
+    たらこ/さよなら/ならった (learned) are masked or excluded;
+    quotative/comitative と (と言った/と決めた/猫と犬/読むとき)
+    is not the conditional と (読むと眠くなる).
+    """
+    masked = _mask(core, _LEXICAL_MASKS)
+    match = re.search(r"場合(?:は|、|には)", masked)
+    if match:
+        return "場合"
+    # たら/れば/なら: hosted on a predicate/noun, not on a
+    # particle (彼はたらこ is masked above; はなら is not a host).
+    match = re.search(
+        r"(?<![はがをにへとも、\s])(たら|れば|なら)"
+        r"(?=、|$|[^うっ])", masked)
+    if match:
+        return match.group(1)
+    if "としても" in masked:
+        return "としても"
+    # Conditional と: dictionary-form verb + と + consequent.
+    # Speech/thought/decision verbs after と make it quotative;
+    # とき/ところ/とおり/とは/とも make it nominal/comitative.
+    for match in re.finditer(r"[るうくぐすつぬぶむ]と", masked):
+        rest = masked[match.end():]
+        if not rest:
+            continue
+        if rest.startswith(("、",)) or rest[0] not in \
+                "言思聞話書決約いこはもしてのお":
+            return "と"
+        if rest.startswith("いいな") or rest.startswith("いいね"):
+            continue  # wish idiom, categorised as wish
+    return None
+
+
+def _negation(core: str) -> tuple[str | None, str | None]:
+    """(clause-final negation, embedded negation) cues.
+
+    Lexical ない (危ない/少ない) is masked; speculation
+    しかない/に違いない and double negation are not plain
+    negation.  Embedded negation (来ない人を待った) is held
+    material, distinct from clause-final negation (来ない).
+    ずに (言わずに帰った) is a plain asserted adjunct here,
+    not embedded negation.
+    """
+    # Lexical past forms too: 危なかった/少なかった are the
+    # adjective's past, not negation (危くなかった is, and does
+    # not contain the lexical past as a substring).
+    masked = _mask(core, _LEXICAL_NAI + tuple(
+        word[:-2] + "なかった" for word in _LEXICAL_NAI))
+    masked = _mask(masked, ("しかありません", "しかない",
+                            "に間違いない", "に違いない")
+                   + _DOUBLE_NEGATION)
+    final = _final_cue(masked, _NEGATION_FINAL)
+    embedded = None
+    match = re.search(r"(なかった|ない)(?=[^、。！？!?\s])", masked)
+    if match and not (final and masked.endswith(
+            match.group(1))):
+        # A final cue followed only by an adversative tail is
+        # clause-final, not embedded (来ないが).
+        tail = masked[match.end():]
+        if not re.fullmatch(r"(?:が|けど|けれど|し|から|ので|よ|ね)?",
+                            tail):
+            embedded = match.group(1)
+    return final, embedded
+
+
+def _categories(span_text: str) -> dict[str, str]:
+    """Held-cue categories present in a span: category -> cue.
+
+    Categories: fiction, quote, hearsay, speculation, wish,
+    conditional, negation (clause-final), embedded_negation,
+    double_negation, question, figurative, imperative.
+    """
+    found: dict[str, str] = {}
+    raw = span_text.strip(" \t　")
+    question_mark = raw.endswith(("？", "?"))
+    core = raw.rstrip("。！？!?").strip(" \t　")
+    if not core:
+        return found
+    masked = _mask(core, _LEXICAL_MASKS)
+
+    for marker in _FICTION_MARKERS:
+        if re.search(r"(?:^|、)" + re.escape(marker), core):
+            found["fiction"] = marker
+            break
+    if re.search(r"[「『][^」』]*[」』]\s*(?:と|って)"
+                 r"[^、。]{0,12}?(?:言|話|聞|述|叫|答)", core):
+        found["quote"] = "「」+と言った"
+    cue = _phrase_cue(core, _HEARSAY_PHRASES) \
+        or _final_cue(masked, _HEARSAY_FINAL)
+    if cue:
+        found["hearsay"] = cue
+    cue = _phrase_cue(core, _SPECULATION_PHRASES) \
+        or _final_cue(masked, _SPECULATION_FINAL) \
+        or _speculation_mitai(core)
+    if cue:
+        found["speculation"] = cue
+    cue = _phrase_cue(core, _WISH_PHRASES) or _wish_tai(core)
+    if cue:
+        found["wish"] = cue
+    cue = _conditional_cue(core)
+    if cue:
+        found["conditional"] = cue
+    cue = _phrase_cue(core, _DOUBLE_NEGATION)
+    if cue:
+        found["double_negation"] = cue
+    final_neg, embedded_neg = _negation(core)
+    if final_neg:
+        found["negation"] = final_neg
+    if embedded_neg:
+        found["embedded_negation"] = embedded_neg
+    if question_mark or re.search(
+            r"(?:かしら|かな|かね|ですか|ますか|か)$", core) \
+            or re.match(r"(?:誰が|何が|誰を|何を)", core):
+        # Final か only: 何か起きた / どこかへ行った keep か
+        # mid-clause and stay plain; 誰も来なかった is negated.
+        if not re.search(r"かも(?:ね|よ|な)?$", core):
+            found["question"] = "か"
+    cue = _phrase_cue(core, _FIGURATIVE)
+    if cue:
+        found["figurative"] = cue
+    cue = _final_cue(core, _IMPERATIVE_FINAL)
+    if cue:
+        found["imperative"] = cue
+    return found
+
+
+# Cues glued directly to a span's end in the raw text: the span
+# was trimmed just before its held cue.
+_SUFFIX_CUES = (
+    "と言われている", "と言っていた", "と言った", "とのことだ",
+    "とのこと", "かもしれない", "かもしれません",
+    "みたいだった", "みたいです", "みたいだ", "ようです",
+    "ようだ", "そうです", "そうだ", "らしい", "だろう",
+    "でしょう", "っぽい", "といいな", "てほしい", "ほしい",
+    "ではない", "じゃなかった", "くなかった", "なかった",
+    "じゃない", "くない", "ない", "たら", "れば", "なら",
+    "たい", "かも", "って", "かな", "かね", "かしら", "か",
+)
+
+
+def _context_held(text: str, start: int, end: int) -> list[str]:
+    """Held framing immediately outside a span, same sentence.
+
+    Only framing that scopes over the span counts: a fiction /
+    hearsay-source / conditional prefix clause or an unmatched
+    quote opening before it, and a held cue or speech
+    attribution glued to its end after it.  A neighbouring
+    clause separated by 、 (雨が降ったが、明日は晴れてほしい)
+    does not scope over this span and is ignored.
+    """
+    reasons: list[str] = []
+    prefix = re.split(r"[。！？!?\n]", text[:start])[-1]
+    suffix = re.split(r"[。！？!?\n]", text[end:], maxsplit=1)[0]
+    stripped_prefix = prefix.strip(" \t　")
+    if stripped_prefix:
+        if stripped_prefix.count("「") > stripped_prefix.count("」") \
+                or stripped_prefix.count("『") \
+                > stripped_prefix.count("』"):
+            reasons.append("span sits inside an open quote")
+        head = stripped_prefix.rstrip("、")
+        for marker in _FICTION_MARKERS:
+            if head.endswith(marker):
+                reasons.append(
+                    f"fiction framing {marker!r} immediately "
+                    f"before span")
+                break
+        if head.endswith("によると"):
+            reasons.append("hearsay source によると immediately "
+                           "before span")
+        if re.search(r"(?:たら|れば|なら|ると|うと|くと|ぐと|"
+                     r"すと|つと|ぬと|ぶと|むと)、?$", head) \
+                and "、" in stripped_prefix:
+            reasons.append("conditional clause immediately "
+                           "before span")
+    if suffix and not suffix.startswith(("、", " ", "　")):
+        if re.match(r"[」』]\s*(?:と|って)"
+                    r"[^、。]{0,12}?(?:言|話|聞|述|叫|答)",
+                    suffix):
+            reasons.append("quote + speech attribution "
+                           "immediately after span")
+        else:
+            for cue in _SUFFIX_CUES:
+                if suffix.startswith(cue):
+                    reasons.append(
+                        f"held cue {cue!r} glued to span end "
+                        f"in raw text (trimmed span?)")
+                    break
+    return reasons
+
+
+# ---------------------------------------------------------------------------
+# The checker
+# ---------------------------------------------------------------------------
+
+def _as_tuple(value: Any) -> tuple[Any, ...] | None:
+    return tuple(value) if isinstance(value, (tuple, list)) else None
+
+
+def _span_bearing(result: Any) -> list[Any]:
+    items: list[Any] = []
+    seen: set[int] = set()
+    for name in ("claims", "unresolved_references", "ambiguous",
+                 "unknowns"):
+        for item in _as_tuple(getattr(result, name, ())) or ():
+            if id(item) not in seen:
+                seen.add(id(item))
+                items.append(item)
+    return items
+
+
+def validate_independent(text: Any, language_result: Any) \
+        -> IndependentReport:
+    """Independently re-check a language result against raw text.
+
+    Separate implementation from the language/structure layers
+    (see module docstring for the import boundary).  Malformed
+    input that cannot be checked at all is UNVERIFIED, never
+    PASS; a recognised held cue scoping over a plain claim is
+    FAIL.  Never raises.
+    """
+    if not isinstance(text, str) or language_result is None:
+        return _report([IndependentCheck(
+            "independent_input", UNVERIFIED,
+            "text is not a string or result is missing; "
+            "independent check could not be run")])
+    claims = _as_tuple(getattr(language_result, "claims", None))
+    if claims is None:
+        return _report([IndependentCheck(
+            "independent_input", UNVERIFIED,
+            "result.claims is not a tuple/list; independent "
+            "check could not be run")])
+
+    checks: list[IndependentCheck] = []
+
+    # Result-level contracts from the spec.
+    contract_reasons: list[str] = []
+    if getattr(language_result, "source_text", None) != text:
+        contract_reasons.append("result.source_text != supplied text")
+    language_id = getattr(language_result, "language_id", None)
+    if language_id is not None and language_id != _EXPECTED_LANGUAGE_ID:
+        contract_reasons.append(
+            f"language_id {language_id!r} != "
+            f"{_EXPECTED_LANGUAGE_ID!r}")
+    if getattr(language_result, "causal_claim", False):
+        contract_reasons.append("causal_claim is True")
+    if getattr(language_result, "hypothesis_accepted", False):
+        contract_reasons.append("hypothesis_accepted is True")
+    if _as_tuple(getattr(language_result, "discovered_rules", ())):
+        contract_reasons.append("discovered_rules is not empty")
+    checks.append(IndependentCheck(
+        "independent_contracts",
+        FAIL if contract_reasons else PASS,
+        "; ".join(contract_reasons) or
+        "source_text/language_id/causal/hypothesis contracts hold"))
+
+    if claims:
+        checks.append(IndependentCheck(
+            "independent_claim_presence", PASS,
+            f"{len(claims)} claim(s) present"))
+    else:
+        checks.append(IndependentCheck(
+            "independent_claim_presence", HOLD,
+            "no claims: claimless text is held, never admitted "
+            "as settled evidence"))
+
+    items = _span_bearing(language_result)
+
+    # Span integrity + field substrings, from the raw text.
+    span_bad: list[str] = []
+    span_reasons: list[str] = []
+    for item in items:
+        evidence_id = getattr(item, "evidence_id", "?")
+        if not isinstance(evidence_id, str):
+            evidence_id = "?"
+        span = getattr(item, "span", None)
+        start = getattr(span, "start", None)
+        end = getattr(span, "end", None)
+        span_text = getattr(span, "text", None)
+        if not _is_int(start) or not _is_int(end) \
+                or not isinstance(span_text, str):
+            span_bad.append(evidence_id)
+            span_reasons.append(
+                f"{evidence_id}: malformed span "
+                f"start={start!r} end={end!r}")
+            continue
+        if not (0 <= start <= end <= len(text)):
+            span_bad.append(evidence_id)
+            span_reasons.append(
+                f"{evidence_id}: span {start}:{end} out of range "
+                f"for source length {len(text)}")
+            continue
+        if text[start:end] != span_text:
+            span_bad.append(evidence_id)
+            span_reasons.append(
+                f"{evidence_id}: span text {span_text!r} != "
+                f"raw source[{start}:{end}] {text[start:end]!r}")
+            continue
+        for field_name in ("subject", "predicate", "object",
+                           "condition", "consequent", "source_hint"):
+            value = getattr(item, field_name, None)
+            if value is None:
+                continue
+            if not isinstance(value, str) or not value \
+                    or value not in span_text:
+                span_bad.append(evidence_id)
+                span_reasons.append(
+                    f"{evidence_id}: {field_name} {value!r} is not "
+                    f"a non-empty substring of its span")
+        for field_name in ("cues", "time_words"):
+            values = getattr(item, field_name, None)
+            if values is None:
+                continue
+            if not isinstance(values, tuple) or not all(
+                    isinstance(v, str) for v in values):
+                span_bad.append(evidence_id)
+                span_reasons.append(
+                    f"{evidence_id}: {field_name} is not a tuple "
+                    f"of strings")
+                continue
+            for value in values:
+                if value not in span_text:
+                    span_bad.append(evidence_id)
+                    span_reasons.append(
+                        f"{evidence_id}: {field_name} entry "
+                        f"{value!r} not in span")
+    checks.append(IndependentCheck(
+        "independent_span_fields",
+        FAIL if span_bad else PASS,
+        "; ".join(span_reasons) or
+        "every span is an exact raw substring and every "
+        "subject/predicate/object field occurs inside its span",
+        tuple(span_bad)))
+
+    # Evidence ids from the spec formula.
+    evidence_bad: list[str] = []
+    evidence_reasons: list[str] = []
+    evidence_unverified = False
+    for item in items:
+        span = getattr(item, "span", None)
+        start = getattr(span, "start", None)
+        end = getattr(span, "end", None)
+        evidence_id = getattr(item, "evidence_id", None)
+        if not _is_int(start) or not _is_int(end) \
+                or not isinstance(evidence_id, str):
+            evidence_unverified = True
+            continue
+        expected = _evidence_id(text, start, end)
+        if evidence_id != expected:
+            evidence_bad.append(evidence_id)
+            evidence_reasons.append(
+                f"evidence_id {evidence_id} != independently "
+                f"recomputed {expected}")
+    if evidence_bad:
+        checks.append(IndependentCheck(
+            "independent_evidence_id", FAIL,
+            "; ".join(evidence_reasons), tuple(evidence_bad)))
+    elif evidence_unverified:
+        checks.append(IndependentCheck(
+            "independent_evidence_id", UNVERIFIED,
+            "some span/evidence_id malformed; id recomputation "
+            "could not be run for every item"))
+    else:
+        checks.append(IndependentCheck(
+            "independent_evidence_id", PASS,
+            "every evidence_id recomputes from the spec formula"))
+
+    # Kind / modality / polarity / type consistency (own table).
+    kind_bad: list[str] = []
+    kind_reasons: list[str] = []
+    for claim in claims:
+        kind = getattr(claim, "kind", None)
+        evidence_id = getattr(claim, "evidence_id", "?")
+        if not isinstance(evidence_id, str):
+            evidence_id = "?"
+        if kind not in _KIND_TABLE:
+            kind_bad.append(evidence_id)
+            kind_reasons.append(
+                f"{evidence_id}: kind {kind!r} is not a known "
+                f"claim kind")
+            continue
+        claim_type, modality, polarities = _KIND_TABLE[kind]
+        if type(claim) is not claim_type:
+            kind_bad.append(evidence_id)
+            kind_reasons.append(
+                f"{evidence_id}: kind {kind!r} on "
+                f"{type(claim).__name__}, must be "
+                f"{claim_type.__name__}")
+        if getattr(claim, "modality", None) != modality:
+            kind_bad.append(evidence_id)
+            kind_reasons.append(
+                f"{evidence_id}: kind {kind} with modality "
+                f"{getattr(claim, 'modality', None)!r}, must be "
+                f"{modality!r}")
+        polarity = getattr(claim, "polarity", None)
+        if not _is_int(polarity) or polarity not in polarities:
+            kind_bad.append(evidence_id)
+            kind_reasons.append(
+                f"{evidence_id}: kind {kind} with polarity "
+                f"{polarity!r}")
+    checks.append(IndependentCheck(
+        "independent_kind_modality",
+        FAIL if kind_bad else (PASS if claims else NA),
+        "; ".join(kind_reasons) or
+        ("kind/type/modality/polarity consistent"
+         if claims else "no claims to check"),
+        tuple(kind_bad)))
+
+    # Held-cue discipline: the common-cause check.
+    held_bad: list[str] = []
+    held_reasons: list[str] = []
+    held_unverified: list[str] = []
+    for claim in claims:
+        kind = getattr(claim, "kind", None)
+        evidence_id = getattr(claim, "evidence_id", "?")
+        if not isinstance(evidence_id, str):
+            evidence_id = "?"
+        span = getattr(claim, "span", None)
+        span_text = getattr(span, "text", None)
+        start = getattr(span, "start", None)
+        end = getattr(span, "end", None)
+        if not isinstance(span_text, str) or kind not in _KIND_TABLE:
+            held_unverified.append(evidence_id)
+            continue
+        categories = _categories(span_text)
+        if kind in ("asserted", "negated"):
+            for category, cue in sorted(categories.items()):
+                if kind == "negated" and category in (
+                        "negation", "embedded_negation"):
+                    continue
+                held_bad.append(evidence_id)
+                held_reasons.append(
+                    f"{evidence_id}: {category} cue {cue!r} in "
+                    f"span but claim kind is {kind}")
+            if kind == "negated" and "negation" not in categories:
+                held_bad.append(evidence_id)
+                held_reasons.append(
+                    f"{evidence_id}: negated claim without "
+                    f"clause-final negation in its span")
+            if _is_int(start) and _is_int(end) \
+                    and 0 <= start <= end <= len(text):
+                for reason in _context_held(text, start, end):
+                    held_bad.append(evidence_id)
+                    held_reasons.append(f"{evidence_id}: {reason} "
+                                        f"but claim kind is {kind}")
+        elif kind == "reported":
+            if "hearsay" not in categories \
+                    and "quote" not in categories:
+                held_bad.append(evidence_id)
+                held_reasons.append(
+                    f"{evidence_id}: reported claim without a "
+                    f"hearsay/quote cue in its span")
+        elif kind == "conditional":
+            if "conditional" not in categories:
+                held_bad.append(evidence_id)
+                held_reasons.append(
+                    f"{evidence_id}: conditional claim without "
+                    f"a conditional cue in its span")
+            for category in ("wish", "hearsay", "quote"):
+                if category in categories:
+                    held_bad.append(evidence_id)
+                    held_reasons.append(
+                        f"{evidence_id}: {category} cue "
+                        f"{categories[category]!r} in span but "
+                        f"claim kind is conditional (held "
+                        f"uncertain/reported in the spec)")
+        elif kind == "uncertain":
+            if not categories:
+                held_unverified.append(evidence_id)
+                held_reasons.append(
+                    f"{evidence_id}: uncertain claim with no "
+                    f"held cue this checker recognises; its "
+                    f"held status could not be verified")
+        # unknown: held material, handled below; no cue demand.
+    if held_bad:
+        checks.append(IndependentCheck(
+            "independent_held_cues", FAIL,
+            "; ".join(held_reasons), tuple(held_bad)))
+    elif held_unverified:
+        checks.append(IndependentCheck(
+            "independent_held_cues", UNVERIFIED,
+            "; ".join(held_reasons) or
+            "held-cue discipline could not be verified for "
+            "every claim", tuple(held_unverified)))
+    else:
+        checks.append(IndependentCheck(
+            "independent_held_cues",
+            PASS if claims else NA,
+            "no recognised held cue scopes over a plain claim; "
+            "reported/conditional claims carry their cues"
+            if claims else "no claims to check"))
+
+    # Held material blocks admission as settled evidence.
+    held_ids: list[str] = []
+    for claim in claims:
+        if getattr(claim, "kind", None) == "unknown" \
+                and isinstance(getattr(claim, "evidence_id", None),
+                               str):
+            held_ids.append(claim.evidence_id)
+    for name in ("ambiguous", "unresolved_references", "unknowns"):
+        for item in _as_tuple(getattr(language_result, name, ())) \
+                or ():
+            evidence_id = getattr(item, "evidence_id", None)
+            if isinstance(evidence_id, str) \
+                    and evidence_id not in held_ids:
+                held_ids.append(evidence_id)
+    if held_ids:
+        checks.append(IndependentCheck(
+            "independent_held_items", HOLD,
+            "unknown/ambiguous/unresolved material blocks "
+            "admission as settled evidence", tuple(held_ids)))
+    else:
+        checks.append(IndependentCheck(
+            "independent_held_items", PASS,
+            "no unknown/ambiguous/unresolved material"))
+
+    return _report(checks)

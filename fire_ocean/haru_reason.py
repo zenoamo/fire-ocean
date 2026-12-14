@@ -45,10 +45,18 @@ counterevidence.  Hard rules, enforced and tested:
   and counts zero toward acceptance, never assumed
   independent.  Observations may be plain strings
   (unspecified provenance) or ``Observation`` objects with
-  declared source / derivation.
+  declared source / derivation.  Declared roots are then
+  strengthened by ``analyze_independence`` over the
+  observation texts: a near-duplicate republication under
+  a different ``source_id`` (no declared derivation) is a
+  suspicion cluster contributing ZERO verified roots, so
+  it cannot satisfy acceptance; genuinely distinct texts
+  keep their roots, and honestly declared derivation is
+  not punished (still one root, no suspicion).
 - Acceptance rule: ``accepted`` is True only when the status
   is SUPPORTS, there is no counterevidence, and supporting
-  claims span at least two verified dependency roots.
+  claims span at least two verified (post-strengthening)
+  dependency roots with no unverified/suspicious support.
   Otherwise ``accepted`` is False with the reason recorded.
   Acceptance here means "meets this layer's evidence bar",
   not "true".
@@ -62,10 +70,10 @@ from typing import Any, Optional
 
 from .haru_language import analyze
 from .haru_provenance import (
+    IndependenceRecord,
     ObservationLike,
-    ProvenanceNode,
+    analyze_independence,
     as_observation,
-    dependency_roots,
 )
 from .haru_structure import (
     claim_object_key,
@@ -313,18 +321,38 @@ def verify(hypothesis_text: str,
             "unknown observation claims retained in trace, "
             "not counted as evidence: " + ", ".join(unknown_ids))
 
-    nodes = [
-        ProvenanceNode(
+    # Strengthened independence: declared dependency roots
+    # downgraded by content suspicion.  A near-duplicate
+    # republication under a fresh source_id contributes zero
+    # verified roots (its independence is UNVERIFIED, listed
+    # in unverified_support_ids); distinct texts and honestly
+    # declared derivation keep their declared roots.
+    records = [
+        IndependenceRecord(
             record_id=evidence_id_for(o.text, 0, len(o.text)),
-            provenance=o.provenance)
+            text=o.text, provenance=o.provenance)
         for o in obs]
-    analysis = dependency_roots(nodes, support_record_ids)
+    analysis = analyze_independence(
+        records, selected_record_ids=support_record_ids)
     support_roots = tuple(sorted(analysis.verified_roots))
     unverified_support = analysis.unverified_record_ids
+    suspicious_support = analysis.suspicious_record_ids
     independent = len(support_roots)
-    note = ("independent support = verified dependency roots; "
-            "same-source and derived records count once, "
-            "unspecified provenance counts zero (unverified)")
+    note = ("independent support = verified dependency roots "
+            "after near-duplicate strengthening; same-source "
+            "and derived records count once, unspecified "
+            "provenance counts zero (unverified), and a "
+            "near-duplicate republication under a different "
+            "source_id contributes zero verified roots "
+            "(suspicion, not proof of copying)")
+    for flag in analysis.flags:
+        path.append(
+            f"independence suspicion ({flag.kind}): supporting "
+            f"records {list(flag.record_ids)} from sources "
+            f"{list(flag.source_ids)} are near-duplicates"
+            + (f" (similarity {flag.similarity:.3f})"
+               if flag.similarity is not None else "")
+            + "; that root counts zero toward acceptance")
     if counter:
         status = CONTRADICTS
         path.append("opposite-polarity asserted/negated evidence "
@@ -351,6 +379,13 @@ def verify(hypothesis_text: str,
         accepted = True
         reason = ("meets evidence bar: >=2 independent dependency "
                   "roots of support, no counterevidence")
+    elif status == SUPPORTS and suspicious_support:
+        reason = ("near-duplicate supporting texts under "
+                  "different source_ids without declared "
+                  "derivation; independence unverified "
+                  "(possible republication), suspicious root "
+                  "counts zero verified roots, never assumed "
+                  "independent")
     elif status == SUPPORTS and unverified_support:
         reason = ("supporting provenance unspecified or externally "
                   "derived; independence unverified, never assumed")

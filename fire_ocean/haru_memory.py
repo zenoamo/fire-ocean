@@ -78,10 +78,17 @@ Rules:
   ambiguous old references are refused, never guessed.
   Ambiguous bare ``derived_from`` in an old checkpoint
   restores as an unverified placeholder root, not inflated
-  roots.  A checkpoint has no authenticity or signature:
-  restore verifies internal consistency and gate contracts,
-  not who produced it, and ``source_id`` declarations are
-  self-declared (see ``haru_provenance``).
+  roots.  A plain checkpoint has no authenticity or
+  signature: ``restore`` verifies internal consistency and
+  gate contracts, not who produced it, and ``source_id``
+  declarations are self-declared (see
+  ``haru_provenance``).  For authenticity use
+  ``checkpoint_signed(key)`` / ``restore_signed(data, key)``
+  (``haru_signed`` envelope, verified before restore;
+  tampered envelopes are rejected atomically and unsigned
+  legacy checkpoints only with explicit
+  ``allow_legacy=True``, surfaced as a warning in the
+  returned ``SignedRestoreResult``).
 - Contradictions are computed over the current view
   (non-duplicate, non-superseded records); superseded
   records remain visible in ``history``.  ``stats()``
@@ -105,11 +112,20 @@ from .haru_provenance import (
     expected_duplicate_of,
     record_dependency_roots,
 )
+from .haru_signed import (
+    TAMPERED,
+    SignedMemoryError,
+    TamperedCheckpointError,
+    classify_checkpoint,
+    sign_checkpoint,
+)
 from .haru_structure import HaruStructure, effective_time_words, \
     organize
 from .haru_types import Claim, HaruLanguageResult, evidence_id_for
 
-__all__ = ["HaruMemory", "MemoryRecord", "GateRefusal"]
+__all__ = ["HaruMemory", "MemoryRecord", "GateRefusal",
+           "SignedRestoreResult", "SignedMemoryError",
+           "TamperedCheckpointError"]
 
 
 @dataclass(frozen=True)
@@ -150,6 +166,24 @@ class MemoryRecord:
             "duplicate_of": self.duplicate_of,
             "provenance": self.provenance.to_dict(),
         }
+
+
+@dataclass(frozen=True)
+class SignedRestoreResult:
+    """Outcome of ``HaruMemory.restore_signed``.
+
+    Returned only on success (rejection raises, atomically,
+    before any restore).  ``status`` is ``SIGNED_OK`` or
+    ``UNSIGNED_LEGACY`` (the latter only under explicit
+    ``allow_legacy=True``, with ``warning`` set -- surface
+    it; the history's authenticity is unverified).
+    ``warning`` is ``None`` for a verified signed envelope.
+    """
+
+    memory: "HaruMemory"
+    status: str
+    warning: Optional[str] = None
+    reason: str = ""
 
 
 class HaruMemory:
@@ -528,6 +562,16 @@ class HaruMemory:
             ],
         }
 
+    def checkpoint_signed(self, key: bytes) -> dict[str, Any]:
+        """Signed envelope over ``checkpoint()`` (haru_signed).
+
+        HMAC-SHA256 + hash chain; restore it with
+        ``restore_signed(envelope, key)``.  The key is used
+        only as the HMAC key and never appears in the
+        envelope.  Plain ``checkpoint()`` remains unsigned.
+        """
+        return sign_checkpoint(self.checkpoint(), key)
+
     @staticmethod
     def _validate_checkpoint(rows: Any) -> list[dict[str, Any]]:
         """Strict validation, before any append.
@@ -759,12 +803,21 @@ class HaruMemory:
         dependency edges are restored exactly (missing
         provenance in old checkpoints means unspecified; old
         checkpoints without ``record_id`` are upgraded on the
-        next ``checkpoint()``).  No authenticity/signature is
-        verified: a checkpoint is only as trustworthy as its
-        producer.
+        next ``checkpoint()``).  UNSIGNED path, kept for
+        compatibility: no authenticity/signature is verified,
+        so a checkpoint is only as trustworthy as its
+        producer.  Use ``restore_signed`` for signed
+        envelopes (and for legacy checkpoints only under
+        explicit ``allow_legacy=True``).
         """
         if not isinstance(checkpoint, dict):
             raise ValueError("checkpoint must be an object")
+        if {"checkpoint", "chain", "signature", "alg"} \
+                & set(checkpoint):
+            raise ValueError(
+                "signed checkpoint envelope passed to restore(); "
+                "use HaruMemory.restore_signed(data, key) so "
+                "authenticity is verified before restore")
         unknown = set(checkpoint) - {"format", "records"}
         if unknown:
             raise ValueError(
@@ -801,6 +854,48 @@ class HaruMemory:
                     record.duplicate_of != row["duplicate_of"]:
                 raise ValueError("checkpoint does not reproduce")
         return memory
+
+    @classmethod
+    def restore_signed(
+            cls, data: Any, key: Optional[bytes] = None,
+            allow_legacy: bool = False) -> SignedRestoreResult:
+        """Restore a signed envelope, verifying authenticity first.
+
+        ``data`` is classified by
+        ``haru_signed.classify_checkpoint`` before anything
+        is restored (atomic: rejection raises and no memory
+        is built or mutated):
+
+        - Signed envelope verifying under ``key`` ->
+          restored, ``status="SIGNED_OK"``, no warning.
+        - Tampered / wrong-key / signed-but-no-key envelope
+          -> ``TamperedCheckpointError``; ``allow_legacy``
+          never rescues a signed-looking envelope.
+        - Plain unsigned legacy checkpoint -> refused with
+          ``SignedMemoryError`` unless ``allow_legacy=True``
+          is passed explicitly; then restored with
+          ``status="UNSIGNED_LEGACY"`` and a ``warning`` in
+          the result that the caller must surface.
+
+        The inner checkpoint then goes through the full
+        strict ``restore`` validation and gate checks;
+        signing never replaces them.  An invalid ``key``
+        argument raises ``ValueError`` (caller bug).
+        """
+        if not isinstance(allow_legacy, bool):
+            raise ValueError(
+                "allow_legacy must be a bool, not "
+                f"{type(allow_legacy).__name__}")
+        result = classify_checkpoint(
+            data, key=key, allow_legacy=allow_legacy)
+        if not result.accepted or result.checkpoint is None:
+            if result.status == TAMPERED:
+                raise TamperedCheckpointError(result.reason)
+            raise SignedMemoryError(result.reason)
+        memory = cls.restore(result.checkpoint)
+        return SignedRestoreResult(
+            memory=memory, status=result.status,
+            warning=result.warning, reason=result.reason)
 
     def checkpoint_json(self) -> str:
         return json.dumps(self.checkpoint(), ensure_ascii=False,

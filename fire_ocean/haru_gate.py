@@ -72,6 +72,7 @@ from .haru_context import (
     detect_contradictions,
     integrate,
 )
+from .haru_independent import validate_independent
 from .haru_language import (
     DOUBLE_NEGATION_CUES,
     HARU_LANGUAGE_ID,
@@ -87,11 +88,11 @@ from .haru_language import (
     wish_cues_in,
 )
 from .haru_provenance import (
+    IndependenceRecord,
     ObservationLike,
     Provenance,
-    ProvenanceNode,
+    analyze_independence,
     as_observation,
-    dependency_roots,
     expected_duplicate_of,
     record_dependency_roots,
 )
@@ -782,7 +783,11 @@ def validate_language_result(text: str,
     Recomputes ``analyze(text)`` and requires an exact match
     of claims/unknowns/ambiguous/unresolved references/
     relation proposals (subclass types and kind whitelist
-    included).  Claimless text is HOLD ("no claims"), never
+    included).  Also runs the independent checker
+    (``haru_independent``), a separate cue grammar that does
+    not import the language/structure layers, so a shared
+    blind spot cannot PASS by common-cause agreement.
+    Claimless text is HOLD ("no claims"), never
     PASS.  Malformed objects FAIL, never raise.
     """
     if not isinstance(text, str) \
@@ -855,6 +860,23 @@ def validate_language_result(text: str,
             "hypothesis_accepted=False, causal_claim=False"))
 
     checks.extend(_check_claims(claims))
+    # Independent checker: a separate implementation that does
+    # not import the language/structure layers, so a shared
+    # cue-grammar blind spot (producer and recomputation
+    # agreeing on a wrong asserted claim) still FAILs here
+    # instead of PASSing by common-cause agreement.  Its
+    # sub-checks are aggregated into one gate check; FAIL /
+    # HOLD / UNVERIFIED all block PASS exactly as elsewhere.
+    independent = validate_independent(text, result)
+    blocking = [c for c in independent.checks
+                if c.status in (FAIL, HOLD, UNVERIFIED)]
+    checks.append(GateCheck(
+        "independent_checker", independent.decision,
+        "; ".join(f"{c.name}: {c.reason}" for c in blocking)
+        or "independent checker (separate cue grammar, no "
+           "language/structure imports) agrees: no held cue "
+           "scopes over a plain claim",
+        tuple(eid for c in blocking for eid in c.evidence_ids)))
     known_ids = {c.evidence_id for c in claims
                  if isinstance(getattr(c, "evidence_id", None), str)}
     checks.append(_check_proposals(result.relation_proposals,
@@ -1475,8 +1497,12 @@ def validate_verification(
     verdict's sets; status and acceptance must be consistent
     (SUPPORTS requires support and no counterevidence;
     accepted requires SUPPORTS, >=2 verified dependency
-    roots, no counterevidence, and no unverified support --
-    an accepted claim resting on unverified independence is
+    roots after near-duplicate strengthening
+    (``analyze_independence`` over the observation texts: a
+    near-duplicate republication under a different
+    ``source_id`` contributes zero verified roots), no
+    counterevidence, and no unverified support -- an
+    accepted claim resting on unverified independence is
     UNVERIFIED, never PASS).  Causal (``causal_marker_in``;
     origin から as in 東京から来た is not causal) and
     multi-claim hypotheses must be OUT_OF_MODEL.
@@ -1697,13 +1723,21 @@ def validate_verification(
                         len(observation.text))
                     if record_id not in support_record_ids:
                         support_record_ids.append(record_id)
-            nodes = [
-                ProvenanceNode(
+            # Same strengthening as haru_reason.verify,
+            # recomputed here from texts + provenance (not
+            # trusted from the verdict): near-duplicate
+            # republication under a fresh source_id yields
+            # zero verified roots for that cluster and is
+            # unverified independence, never PASS.
+            records = [
+                IndependenceRecord(
                     record_id=evidence_id_for(
                         o.text, 0, len(o.text)),
-                    provenance=o.provenance)
+                    text=o.text, provenance=o.provenance)
                 for o in obs]
-            analysis = dependency_roots(nodes, support_record_ids)
+            analysis = analyze_independence(
+                records,
+                selected_record_ids=support_record_ids)
             actual_roots = analysis.verified_roots
             if analysis.unverified_record_ids:
                 unverified_independence = True
@@ -1715,7 +1749,9 @@ def validate_verification(
                     f"verified dependency roots "
                     f"{sorted(actual_roots)}; same-source and "
                     f"derived records count once, unspecified "
-                    f"provenance counts zero")
+                    f"provenance counts zero, near-duplicate "
+                    f"republication under a different source_id "
+                    f"counts zero verified roots")
             if set(support_roots) != set(actual_roots):
                 independence_reasons.append(
                     f"support_roots {sorted(support_roots)} != "
@@ -1768,10 +1804,12 @@ def validate_verification(
             and supporting:
         checks.append(_unverified(
             "independence_accounting",
-            "supporting provenance unspecified or externally/"
-            "ambiguously derived; independence unverified, "
-            "never assumed (accepted claims never PASS on "
-            "unverified roots)"))
+            "supporting provenance unspecified, externally/"
+            "ambiguously derived, or near-duplicate under "
+            "different source_ids (possible republication); "
+            "independence unverified, never assumed "
+            "(accepted claims never PASS on unverified "
+            "roots)"))
     elif observations is None and verdict.accepted:
         checks.append(_unverified(
             "independence_accounting",
@@ -1784,7 +1822,8 @@ def validate_verification(
         checks.append(_ok(
             "independence_accounting",
             "independent support recomputed as verified "
-            "dependency roots; same-source/derived count once"))
+            "dependency roots after near-duplicate "
+            "strengthening; same-source/derived count once"))
     return _report(checks)
 
 

@@ -35,9 +35,10 @@ import json
 import math
 import re
 import sys
+from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Union
+from typing import Any
 
 __all__ = [
     "DEFAULT_BUDGET",
@@ -95,7 +96,7 @@ class LedgerTampered(UltraSealError):
     """Ledger hash chain does not verify."""
 
 
-def _now_iso(now: Optional[Union[datetime, str]] = None) -> str:
+def _now_iso(now: datetime | str | None = None) -> str:
     if now is None:
         return datetime.now(timezone.utc).isoformat()
     if isinstance(now, datetime):
@@ -152,23 +153,21 @@ def _sealed_files(sealed_dir: Path) -> list[Path]:
     return files
 
 
-def _aggregate_hash(file_entries: list[dict]) -> str:
+def _aggregate_hash(file_entries: list[dict[str, Any]]) -> str:
     digest = hashlib.sha256()
     for entry in file_entries:
         digest.update(
-            f"{entry['path']}\0{entry['bytes']}\0{entry['sha256']}\n".encode(
-                "utf-8"
-            )
+            f"{entry['path']}\0{entry['bytes']}\0{entry['sha256']}\n".encode()
         )
     return digest.hexdigest()
 
 
 def create_manifest(
-    sealed_dir: Union[str, Path],
-    seal_id: Optional[str] = None,
+    sealed_dir: str | Path,
+    seal_id: str | None = None,
     *,
-    now: Optional[Union[datetime, str]] = None,
-) -> dict:
+    now: datetime | str | None = None,
+) -> dict[str, Any]:
     """Create a content-free hash manifest for a sealed directory.
 
     The manifest carries relative paths, byte sizes, and SHA-256
@@ -205,7 +204,7 @@ def create_manifest(
     return manifest
 
 
-def save_manifest(manifest: Mapping[str, Any], path: Union[str, Path]) -> Path:
+def save_manifest(manifest: Mapping[str, Any], path: str | Path) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -216,16 +215,17 @@ def save_manifest(manifest: Mapping[str, Any], path: Union[str, Path]) -> Path:
     return path
 
 
-def load_manifest(path: Union[str, Path]) -> dict:
-    manifest = json.loads(Path(path).read_text(encoding="utf-8"))
-    if manifest.get("format") != MANIFEST_FORMAT:
+def load_manifest(path: str | Path) -> dict[str, Any]:
+    manifest: Any = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) \
+            or manifest.get("format") != MANIFEST_FORMAT:
         raise UltraSealError(f"not an Ultra Seal manifest: {path}")
     return manifest
 
 
 def verify_manifest(
-    manifest: Mapping[str, Any], sealed_dir: Union[str, Path]
-) -> dict:
+    manifest: Mapping[str, Any], sealed_dir: str | Path
+) -> dict[str, Any]:
     """Check a sealed directory against its manifest.
 
     Returns relative paths that differ (mismatched / missing / added);
@@ -234,7 +234,7 @@ def verify_manifest(
     """
     sealed_dir = Path(sealed_dir)
     expected = {e["path"]: e for e in manifest.get("files", [])}
-    actual: dict[str, dict] = {}
+    actual: dict[str, dict[str, Any]] = {}
     for path in _sealed_files(sealed_dir):
         rel = path.relative_to(sealed_dir).as_posix()
         actual[rel] = {
@@ -324,7 +324,7 @@ def _sanitize_value(value: Any, where: str, depth: int) -> Any:
 
 def _sanitize_mapping(
     mapping: Mapping[str, Any], where: str, depth: int
-) -> dict:
+) -> dict[str, Any]:
     if len(mapping) > _MAX_KEYS:
         raise AggregateRejected(f"{where}: more than {_MAX_KEYS} keys")
     clean = {}
@@ -337,7 +337,7 @@ def _sanitize_mapping(
     return clean
 
 
-def sanitize_aggregate(obj: Any) -> dict:
+def sanitize_aggregate(obj: Any) -> dict[str, Any]:
     """Validate evaluator output against the aggregate-only schema.
 
     Allowed: a dict whose keys are short ASCII labels and whose values
@@ -373,20 +373,20 @@ class Ledger:
     ``access`` (manifest verifications and refused attempts).
     """
 
-    def __init__(self, path: Union[str, Path]):
+    def __init__(self, path: str | Path):
         self.path = Path(path)
 
-    def entries(self) -> list[dict]:
+    def entries(self) -> list[dict[str, Any]]:
         if not self.path.exists():
             return []
-        entries = []
+        entries: list[dict[str, Any]] = []
         for line in self.path.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if line:
                 entries.append(json.loads(line))
         return entries
 
-    def verify_chain(self) -> dict:
+    def verify_chain(self) -> dict[str, Any]:
         """Recompute the hash chain; report the first broken entry."""
         entries = self.entries()
         prev = _GENESIS_HASH
@@ -409,7 +409,7 @@ class Ledger:
             and entry.get("seal_id") == seal_id
         )
 
-    def _append(self, entry: dict) -> dict:
+    def _append(self, entry: dict[str, Any]) -> dict[str, Any]:
         entries = self.entries()
         entry = dict(entry)
         entry["format"] = LEDGER_FORMAT
@@ -431,9 +431,9 @@ class Ledger:
         seal_id: str,
         action: str,
         outcome: str,
-        manifest_hash: Optional[str] = None,
-        now: Optional[Union[datetime, str]] = None,
-    ) -> dict:
+        manifest_hash: str | None = None,
+        now: datetime | str | None = None,
+    ) -> dict[str, Any]:
         return self._append(
             {
                 "kind": "access",
@@ -449,14 +449,14 @@ class Ledger:
         self,
         *,
         seal_id: str,
-        manifest_hash: Optional[str],
+        manifest_hash: str | None,
         evaluator_label: str,
-        aggregate: Optional[dict],
+        aggregate: dict[str, Any] | None,
         outcome: str = "completed",
         backfilled: bool = False,
-        timestamp: Optional[Union[datetime, str]] = None,
-        now: Optional[Union[datetime, str]] = None,
-    ) -> dict:
+        timestamp: datetime | str | None = None,
+        now: datetime | str | None = None,
+    ) -> dict[str, Any]:
         run_index = self.evaluation_count(seal_id) + 1
         entry = {
             "kind": "evaluation",
@@ -488,11 +488,11 @@ def _require_intact_chain(ledger: Ledger) -> None:
 
 def verify_seal(
     manifest: Mapping[str, Any],
-    sealed_dir: Union[str, Path],
-    ledger_path: Optional[Union[str, Path]] = None,
+    sealed_dir: str | Path,
+    ledger_path: str | Path | None = None,
     *,
-    now: Optional[Union[datetime, str]] = None,
-) -> dict:
+    now: datetime | str | None = None,
+) -> dict[str, Any]:
     """Verify a seal, logging the attempt (success or failure)."""
     result = verify_manifest(manifest, sealed_dir)
     if ledger_path is not None:
@@ -509,15 +509,15 @@ def verify_seal(
 
 
 def run_sealed_evaluation(
-    sealed_dir: Union[str, Path],
+    sealed_dir: str | Path,
     evaluator_fn: Callable[[Path], Mapping[str, Any]],
     *,
     manifest: Mapping[str, Any],
-    ledger_path: Union[str, Path],
+    ledger_path: str | Path,
     budget: int = DEFAULT_BUDGET,
     evaluator_label: str = "evaluator",
-    now: Optional[Union[datetime, str]] = None,
-) -> dict:
+    now: datetime | str | None = None,
+) -> dict[str, Any]:
     """Run one budgeted, aggregate-only sealed evaluation.
 
     Order of operations is part of the discipline:
@@ -616,14 +616,14 @@ def run_sealed_evaluation(
 
 
 def record_backfilled_evaluation(
-    ledger_path: Union[str, Path],
+    ledger_path: str | Path,
     *,
     manifest: Mapping[str, Any],
     evaluator_label: str,
     aggregate: Mapping[str, Any],
-    timestamp: Union[datetime, str],
-    now: Optional[Union[datetime, str]] = None,
-) -> dict:
+    timestamp: datetime | str,
+    now: datetime | str | None = None,
+) -> dict[str, Any]:
     """Record an evaluation that already happened before Ultra Seal.
 
     Marked ``backfilled`` so history is honest about when the ledger
@@ -657,7 +657,7 @@ def record_backfilled_evaluation(
 # CLI
 # ---------------------------------------------------------------------------
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="ultra_seal",
         description="Ultra Seal: hash commitment + budgeted, "
