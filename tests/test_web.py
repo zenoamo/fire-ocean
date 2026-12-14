@@ -1362,3 +1362,10 @@ def test_organization_pattern_uses_unicode_alphanumeric_characters():
     assert _ORG.fullmatch("東京大学")
     assert _ORG.fullmatch("A1研究所")
     assert not _ORG.fullmatch("A_B大学")
+
+
+def test_source_origin_parses_authority_without_string_splitting():
+    from fire_ocean.web_cycle import _origin
+    assert _origin("https://user:pass@example.com:8443/a") == "https://example.com"
+    assert _origin("https://[2001:db8::1]:443/a") == "https://[2001:db8::1]"
+    assert _origin("https://ｅxample.com/a").startswith("https://xn--")
