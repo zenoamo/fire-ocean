@@ -1368,4 +1368,4 @@ def test_source_origin_parses_authority_without_string_splitting():
     from fire_ocean.web_cycle import _origin
     assert _origin("https://user:pass@example.com:8443/a") == "https://example.com"
     assert _origin("https://[2001:db8::1]:443/a") == "https://[2001:db8::1]"
-    assert _origin("https://ｅxample.com/a").startswith("https://xn--")
+    assert _origin("https://еxample.com/a").startswith("https://xn--")
