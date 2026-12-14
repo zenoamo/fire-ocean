@@ -15,6 +15,9 @@ dependencies = ["numpy>=1.24,<3"]
 dev = ["pytest>=7,<10", "ruff>=0.8,<1", "mypy>=1.10,<3"]
 # OKU only. The default install stays numpy-only.
 oku = ["psutil>=5.9", "pytest>=7,<10"]
+# HARU agent tracing to Sentry (optional; local span sink needs
+# no third-party packages). See experiments/sentry-tracing/.
+sentry = ["sentry-sdk>=3,<4"]
 
 [project.urls]
 Repository = "https://github.com/zenoamo/fire-ocean"
@@ -94,6 +97,7 @@ module = [
     "fire_ocean.haru_reason",
     "fire_ocean.haru_signed",
     "fire_ocean.haru_structure",
+    "fire_ocean.haru_trace",
     "fire_ocean.haru_types",
     "fire_ocean.ultra_seal",
 ]
