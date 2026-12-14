@@ -62,7 +62,7 @@ _ATTR_RAW = re.compile(
 _ISO = re.compile(r"(?P<day>\d{4}-\d{2}-\d{2})(?:T(?P<clock>\d{2}:\d{2}(?::\d{2})?)Z?)?")
 _REL = re.compile(r"その(?P<count>\d+)(?P<unit>日|時間|分)後")
 _AFTER = re.compile(r"(?P<cause>[^。]{1,40}?)のあと(?P<effect>[^。]{1,40}?)が起きた")
-_ORG = re.compile(r"([一-龥A-Za-z0-9A-Za-z]{2,40}(?:製作所|会社|大学|研究所))")
+_ORG = re.compile(r"([^\W_]{2,40}?(?:製作所|会社|大学|研究所))", re.UNICODE)
 _EN_ATTR = re.compile(
     r"the temperature of (?P<subject>[A-Za-z0-9_-]+) is (?P<value>-?\d+(?:\.\d+)?) degrees",
     re.IGNORECASE,
