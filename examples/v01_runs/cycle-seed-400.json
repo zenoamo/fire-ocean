@@ -1,0 +1,1906 @@
+{
+  "schema_version": 1,
+  "system_version": "0.1.0",
+  "experiment_id": "cycle-seed-400",
+  "seed": 400,
+  "dataset_id": "synthetic-cycle-n6",
+  "source": "synthetic",
+  "pipeline_status": "completed",
+  "hypothesis_accepted": false,
+  "persisted": true,
+  "journal_path": "examples\\v01_runs\\cycle-seed-400.json",
+  "failure": null,
+  "layers": [
+    {
+      "name": "observation",
+      "status": "completed",
+      "detail": {
+        "train_count": 6,
+        "held_count": 6,
+        "duplicate_train_keys": 0,
+        "conflicting_train_keys": 0,
+        "held_stored_as_facts": 0
+      }
+    },
+    {
+      "name": "knowledge",
+      "status": "completed",
+      "detail": {
+        "unique_edges": 6,
+        "observation_log_entries": 6,
+        "duplicate_log_entries": 0,
+        "observed_edges": 6,
+        "inferred_edges": 0,
+        "inferred_cycle_count": 0,
+        "self_support_count": 0,
+        "causal_claim": false
+      }
+    },
+    {
+      "name": "reasoning",
+      "status": "completed",
+      "detail": {
+        "target": "c2",
+        "path_count": 6,
+        "causal_claim": false,
+        "inferred_cycle_count": 0
+      }
+    },
+    {
+      "name": "hypothesis",
+      "status": "completed",
+      "detail": {
+        "audit_status": "UNIDENTIFIED",
+        "pair_count": 3,
+        "identifiability": [
+          {
+            "code": "OBSERVATION_EQUIVALENT",
+            "evidence": {
+              "training_equivalent": 3,
+              "observation_disagreements": 0
+            }
+          }
+        ],
+        "commitment": "withheld"
+      }
+    },
+    {
+      "name": "evaluation",
+      "status": "completed",
+      "detail": {
+        "prediction_accuracy": 1.0,
+        "prediction_coverage": 0.3333333333333333,
+        "identifiability_improvement": 0,
+        "score_kind": "deterministic_pair_separation",
+        "held_out_rows": [
+          {
+            "hypothesis_id_a": "merge:k=6",
+            "hypothesis_id_b": "translation:6",
+            "held_out_consistency_a": 0.0,
+            "held_out_consistency_b": 1.0
+          },
+          {
+            "hypothesis_id_a": "merge:k=6",
+            "hypothesis_id_b": "lookup:train-edges",
+            "held_out_consistency_a": 0.0,
+            "held_out_consistency_b": 0.0
+          },
+          {
+            "hypothesis_id_a": "translation:6",
+            "hypothesis_id_b": "lookup:train-edges",
+            "held_out_consistency_a": 1.0,
+            "held_out_consistency_b": 0.0
+          }
+        ],
+        "note": "held-out consistency is attached after candidate ranking"
+      }
+    },
+    {
+      "name": "active_identification",
+      "status": "completed",
+      "detail": {
+        "metrics": {
+          "proposed_query_count": 6,
+          "executed_query_count": 4,
+          "failed_query_count": 0,
+          "discriminating_query_count": 6,
+          "hypothesis_pair_separation_rate": 0.0,
+          "prediction_accuracy": 1.0,
+          "prediction_coverage": 0.3333333333333333,
+          "observation_cost": 4,
+          "identifiability_improvement": 0,
+          "identifiability_improvement_once": 0,
+          "repeated_observation_rate": 0.0,
+          "unsupported_acceptance_count": 0,
+          "score_kind": "deterministic_pair_separation"
+        },
+        "state_history": [
+          {
+            "before_state": "UNIDENTIFIED",
+            "after_state": "UNIDENTIFIED",
+            "reason": "no executed observation changed acceptance",
+            "evidence": [
+              "q:c0:step1",
+              "q:c2:step1",
+              "q:c2:step2",
+              "q:c3:step2"
+            ],
+            "model_version": "active-identification-v1"
+          }
+        ],
+        "comparisons": [
+          {
+            "candidate_id": "q:c0:step1",
+            "hypothesis_id": "merge:k=6",
+            "verdict": "NOT_APPLICABLE",
+            "predicted": null,
+            "observed": "c1"
+          },
+          {
+            "candidate_id": "q:c0:step1",
+            "hypothesis_id": "translation:6",
+            "verdict": "MATCH",
+            "predicted": "c1",
+            "observed": "c1"
+          },
+          {
+            "candidate_id": "q:c0:step1",
+            "hypothesis_id": "lookup:train-edges",
+            "verdict": "NOT_APPLICABLE",
+            "predicted": null,
+            "observed": "c1"
+          },
+          {
+            "candidate_id": "q:c2:step1",
+            "hypothesis_id": "merge:k=6",
+            "verdict": "NOT_APPLICABLE",
+            "predicted": null,
+            "observed": "c4"
+          },
+          {
+            "candidate_id": "q:c2:step1",
+            "hypothesis_id": "translation:6",
+            "verdict": "MATCH",
+            "predicted": "c4",
+            "observed": "c4"
+          },
+          {
+            "candidate_id": "q:c2:step1",
+            "hypothesis_id": "lookup:train-edges",
+            "verdict": "NOT_APPLICABLE",
+            "predicted": null,
+            "observed": "c4"
+          },
+          {
+            "candidate_id": "q:c2:step2",
+            "hypothesis_id": "merge:k=6",
+            "verdict": "NOT_APPLICABLE",
+            "predicted": null,
+            "observed": "c5"
+          },
+          {
+            "candidate_id": "q:c2:step2",
+            "hypothesis_id": "translation:6",
+            "verdict": "MATCH",
+            "predicted": "c5",
+            "observed": "c5"
+          },
+          {
+            "candidate_id": "q:c2:step2",
+            "hypothesis_id": "lookup:train-edges",
+            "verdict": "NOT_APPLICABLE",
+            "predicted": null,
+            "observed": "c5"
+          },
+          {
+            "candidate_id": "q:c3:step2",
+            "hypothesis_id": "merge:k=6",
+            "verdict": "NOT_APPLICABLE",
+            "predicted": null,
+            "observed": "c4"
+          },
+          {
+            "candidate_id": "q:c3:step2",
+            "hypothesis_id": "translation:6",
+            "verdict": "MATCH",
+            "predicted": "c4",
+            "observed": "c4"
+          },
+          {
+            "candidate_id": "q:c3:step2",
+            "hypothesis_id": "lookup:train-edges",
+            "verdict": "NOT_APPLICABLE",
+            "predicted": null,
+            "observed": "c4"
+          },
+          {
+            "candidate_id": "q:c4:step1",
+            "hypothesis_id": "merge:k=6",
+            "verdict": "INSUFFICIENT_OBSERVATION",
+            "predicted": null,
+            "observed": null
+          },
+          {
+            "candidate_id": "q:c4:step1",
+            "hypothesis_id": "translation:6",
+            "verdict": "INSUFFICIENT_OBSERVATION",
+            "predicted": "c5",
+            "observed": null
+          },
+          {
+            "candidate_id": "q:c4:step1",
+            "hypothesis_id": "lookup:train-edges",
+            "verdict": "INSUFFICIENT_OBSERVATION",
+            "predicted": null,
+            "observed": null
+          },
+          {
+            "candidate_id": "q:c5:step2",
+            "hypothesis_id": "merge:k=6",
+            "verdict": "INSUFFICIENT_OBSERVATION",
+            "predicted": null,
+            "observed": null
+          },
+          {
+            "candidate_id": "q:c5:step2",
+            "hypothesis_id": "translation:6",
+            "verdict": "INSUFFICIENT_OBSERVATION",
+            "predicted": "c1",
+            "observed": null
+          },
+          {
+            "candidate_id": "q:c5:step2",
+            "hypothesis_id": "lookup:train-edges",
+            "verdict": "INSUFFICIENT_OBSERVATION",
+            "predicted": null,
+            "observed": null
+          }
+        ],
+        "graph_edges_after_acquisition": 10
+      }
+    },
+    {
+      "name": "memory",
+      "status": "completed",
+      "detail": {
+        "episode_id": null,
+        "reservoir": {
+          "verdict": "EXACT_MATCH",
+          "float_tolerance_used": false,
+          "features_used": false,
+          "hypothesis_score_used": false,
+          "steps": 3,
+          "n_per_block": 4,
+          "seed": 400
+        },
+        "reasoning_log_length": 3
+      }
+    },
+    {
+      "name": "orchestration",
+      "status": "completed",
+      "detail": {
+        "wrote_journal": true
+      }
+    }
+  ],
+  "records": [
+    {
+      "schema_version": 1,
+      "record_id": "obs-0000",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417532+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "subject": "c1",
+        "relation": "step2",
+        "obj": "c2",
+        "inferred": false,
+        "split": "train"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0001",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417550+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "subject": "c5",
+        "relation": "step1",
+        "obj": "c0",
+        "inferred": false,
+        "split": "train"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0002",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417556+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "subject": "c4",
+        "relation": "step2",
+        "obj": "c0",
+        "inferred": false,
+        "split": "train"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0003",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417561+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "subject": "c1",
+        "relation": "step1",
+        "obj": "c3",
+        "inferred": false,
+        "split": "train"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0004",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417569+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "subject": "c0",
+        "relation": "step2",
+        "obj": "c3",
+        "inferred": false,
+        "split": "train"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0005",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417575+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "subject": "c3",
+        "relation": "step1",
+        "obj": "c2",
+        "inferred": false,
+        "split": "train"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0006",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417582+00:00",
+      "system_version": "0.1.0",
+      "source": "held-out-unfetched",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "unfetched",
+      "history": [],
+      "payload": {
+        "subject": "c2",
+        "relation": "step1",
+        "obj": "c4",
+        "inferred": false,
+        "split": "held",
+        "note": "listed for later scoring; not stored as a fact"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0007",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417587+00:00",
+      "system_version": "0.1.0",
+      "source": "held-out-unfetched",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "unfetched",
+      "history": [],
+      "payload": {
+        "subject": "c4",
+        "relation": "step1",
+        "obj": "c5",
+        "inferred": false,
+        "split": "held",
+        "note": "listed for later scoring; not stored as a fact"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0008",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417590+00:00",
+      "system_version": "0.1.0",
+      "source": "held-out-unfetched",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "unfetched",
+      "history": [],
+      "payload": {
+        "subject": "c2",
+        "relation": "step2",
+        "obj": "c5",
+        "inferred": false,
+        "split": "held",
+        "note": "listed for later scoring; not stored as a fact"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0009",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417593+00:00",
+      "system_version": "0.1.0",
+      "source": "held-out-unfetched",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "unfetched",
+      "history": [],
+      "payload": {
+        "subject": "c0",
+        "relation": "step1",
+        "obj": "c1",
+        "inferred": false,
+        "split": "held",
+        "note": "listed for later scoring; not stored as a fact"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0010",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417598+00:00",
+      "system_version": "0.1.0",
+      "source": "held-out-unfetched",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "unfetched",
+      "history": [],
+      "payload": {
+        "subject": "c3",
+        "relation": "step2",
+        "obj": "c4",
+        "inferred": false,
+        "split": "held",
+        "note": "listed for later scoring; not stored as a fact"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "obs-0011",
+      "record_type": "Observation",
+      "created_at": "2026-12-12T20:06:29.417601+00:00",
+      "system_version": "0.1.0",
+      "source": "held-out-unfetched",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "unfetched",
+      "history": [],
+      "payload": {
+        "subject": "c5",
+        "relation": "step2",
+        "obj": "c1",
+        "inferred": false,
+        "split": "held",
+        "note": "listed for later scoring; not stored as a fact"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "ent-c0",
+      "record_type": "Entity",
+      "created_at": "2026-12-12T20:06:29.417633+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "name": "c0"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "ent-c1",
+      "record_type": "Entity",
+      "created_at": "2026-12-12T20:06:29.417637+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "name": "c1"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "ent-c2",
+      "record_type": "Entity",
+      "created_at": "2026-12-12T20:06:29.417642+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "name": "c2"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "ent-c3",
+      "record_type": "Entity",
+      "created_at": "2026-12-12T20:06:29.417644+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "name": "c3"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "ent-c4",
+      "record_type": "Entity",
+      "created_at": "2026-12-12T20:06:29.417646+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "name": "c4"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "ent-c5",
+      "record_type": "Entity",
+      "created_at": "2026-12-12T20:06:29.417649+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "name": "c5"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "rel-step1",
+      "record_type": "Relation",
+      "created_at": "2026-12-12T20:06:29.417651+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "name": "step1"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "rel-step2",
+      "record_type": "Relation",
+      "created_at": "2026-12-12T20:06:29.417654+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "observed",
+      "history": [],
+      "payload": {
+        "name": "step2"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "trace-backward",
+      "record_type": "ReasoningTrace",
+      "created_at": "2026-12-12T20:06:29.417697+00:00",
+      "system_version": "0.1.0",
+      "source": "relation-graph",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "recorded",
+      "history": [],
+      "payload": {
+        "target": "c2",
+        "path_count": 6,
+        "causal_claim": false,
+        "inferred_cycle_count": 0
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "hyp-lookup-train-edges",
+      "record_type": "Hypothesis",
+      "created_at": "2026-12-12T20:06:29.456671+00:00",
+      "system_version": "0.1.0",
+      "source": "structure-search",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "UNIDENTIFIED",
+      "history": [],
+      "payload": {
+        "hypothesis_id": "lookup:train-edges",
+        "accepted": false
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "hyp-merge-k-6",
+      "record_type": "Hypothesis",
+      "created_at": "2026-12-12T20:06:29.456691+00:00",
+      "system_version": "0.1.0",
+      "source": "structure-search",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "UNIDENTIFIED",
+      "history": [],
+      "payload": {
+        "hypothesis_id": "merge:k=6",
+        "accepted": false
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "hyp-translation-6",
+      "record_type": "Hypothesis",
+      "created_at": "2026-12-12T20:06:29.456705+00:00",
+      "system_version": "0.1.0",
+      "source": "structure-search",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "UNIDENTIFIED",
+      "history": [],
+      "payload": {
+        "hypothesis_id": "translation:6",
+        "accepted": false
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "cmp-0000",
+      "record_type": "HypothesisComparison",
+      "created_at": "2026-12-12T20:06:29.456720+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "compared",
+      "history": [],
+      "payload": {
+        "hypothesis_id_a": "merge:k=6",
+        "hypothesis_id_b": "translation:6",
+        "training_consistency_a": 1.0,
+        "training_consistency_b": 1.0,
+        "held_out_consistency_a": 0.0,
+        "held_out_consistency_b": 1.0,
+        "complexity_a": 6,
+        "complexity_b": 1,
+        "agreement_on_observations": 6,
+        "disagreement_on_observations": 0,
+        "disagreement_on_candidate_queries": 6,
+        "identifiable": true,
+        "evidence_references": [
+          "q:c0:step1",
+          "q:c2:step1",
+          "q:c2:step2",
+          "q:c3:step2",
+          "q:c4:step1",
+          "q:c5:step2"
+        ]
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "cmp-0001",
+      "record_type": "HypothesisComparison",
+      "created_at": "2026-12-12T20:06:29.456733+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "compared",
+      "history": [],
+      "payload": {
+        "hypothesis_id_a": "merge:k=6",
+        "hypothesis_id_b": "lookup:train-edges",
+        "training_consistency_a": 1.0,
+        "training_consistency_b": 1.0,
+        "held_out_consistency_a": 0.0,
+        "held_out_consistency_b": 0.0,
+        "complexity_a": 6,
+        "complexity_b": 6,
+        "agreement_on_observations": 6,
+        "disagreement_on_observations": 0,
+        "disagreement_on_candidate_queries": 0,
+        "identifiable": false,
+        "evidence_references": []
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "cmp-0002",
+      "record_type": "HypothesisComparison",
+      "created_at": "2026-12-12T20:06:29.456745+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "compared",
+      "history": [],
+      "payload": {
+        "hypothesis_id_a": "translation:6",
+        "hypothesis_id_b": "lookup:train-edges",
+        "training_consistency_a": 1.0,
+        "training_consistency_b": 1.0,
+        "held_out_consistency_a": 1.0,
+        "held_out_consistency_b": 0.0,
+        "complexity_a": 1,
+        "complexity_b": 6,
+        "agreement_on_observations": 6,
+        "disagreement_on_observations": 0,
+        "disagreement_on_candidate_queries": 6,
+        "identifiable": true,
+        "evidence_references": [
+          "q:c0:step1",
+          "q:c2:step1",
+          "q:c2:step2",
+          "q:c3:step2",
+          "q:c4:step1",
+          "q:c5:step2"
+        ]
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "eval-cycle",
+      "record_type": "EvaluationResult",
+      "created_at": "2026-12-12T20:06:29.456762+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "measured",
+      "history": [],
+      "payload": {
+        "prediction_accuracy": 1.0,
+        "prediction_coverage": 0.3333333333333333,
+        "identifiability_improvement": 0,
+        "score_kind": "deterministic_pair_separation",
+        "held_out_rows": [
+          {
+            "hypothesis_id_a": "merge:k=6",
+            "hypothesis_id_b": "translation:6",
+            "held_out_consistency_a": 0.0,
+            "held_out_consistency_b": 1.0
+          },
+          {
+            "hypothesis_id_a": "merge:k=6",
+            "hypothesis_id_b": "lookup:train-edges",
+            "held_out_consistency_a": 0.0,
+            "held_out_consistency_b": 0.0
+          },
+          {
+            "hypothesis_id_a": "translation:6",
+            "hypothesis_id_b": "lookup:train-edges",
+            "held_out_consistency_a": 1.0,
+            "held_out_consistency_b": 0.0
+          }
+        ],
+        "note": "held-out consistency is attached after candidate ranking"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "q:c0:step1",
+      "record_type": "ObservationCandidate",
+      "created_at": "2026-12-12T20:06:29.456774+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "EXECUTED",
+      "history": [],
+      "payload": {
+        "conditions": {
+          "subject": "c0",
+          "relation": "step1"
+        },
+        "priority": 1,
+        "reason": "separates 2 training-equivalent pairs; 2 distinct predictions; cost 1",
+        "score_kind": "deterministic_pair_separation",
+        "predictions": [
+          {
+            "hypothesis_id": "merge:k=6",
+            "prediction": null
+          },
+          {
+            "hypothesis_id": "translation:6",
+            "prediction": "c1"
+          },
+          {
+            "hypothesis_id": "lookup:train-edges",
+            "prediction": null
+          }
+        ],
+        "outcome": "c1",
+        "observation_source": "synthetic"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "acq-q:c0:step1",
+      "record_type": "Evidence",
+      "created_at": "2026-12-12T20:06:29.456802+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c0:step1",
+      "state": "acquired",
+      "history": [],
+      "payload": {
+        "subject": "c0",
+        "relation": "step1",
+        "obj": "c1",
+        "inferred": false
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "q:c2:step1",
+      "record_type": "ObservationCandidate",
+      "created_at": "2026-12-12T20:06:29.456811+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "EXECUTED",
+      "history": [],
+      "payload": {
+        "conditions": {
+          "subject": "c2",
+          "relation": "step1"
+        },
+        "priority": 2,
+        "reason": "separates 2 training-equivalent pairs; 2 distinct predictions; cost 1",
+        "score_kind": "deterministic_pair_separation",
+        "predictions": [
+          {
+            "hypothesis_id": "merge:k=6",
+            "prediction": null
+          },
+          {
+            "hypothesis_id": "translation:6",
+            "prediction": "c4"
+          },
+          {
+            "hypothesis_id": "lookup:train-edges",
+            "prediction": null
+          }
+        ],
+        "outcome": "c4",
+        "observation_source": "synthetic"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "acq-q:c2:step1",
+      "record_type": "Evidence",
+      "created_at": "2026-12-12T20:06:29.456833+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c2:step1",
+      "state": "acquired",
+      "history": [],
+      "payload": {
+        "subject": "c2",
+        "relation": "step1",
+        "obj": "c4",
+        "inferred": false
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "q:c2:step2",
+      "record_type": "ObservationCandidate",
+      "created_at": "2026-12-12T20:06:29.456850+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "EXECUTED",
+      "history": [],
+      "payload": {
+        "conditions": {
+          "subject": "c2",
+          "relation": "step2"
+        },
+        "priority": 3,
+        "reason": "separates 2 training-equivalent pairs; 2 distinct predictions; cost 1",
+        "score_kind": "deterministic_pair_separation",
+        "predictions": [
+          {
+            "hypothesis_id": "merge:k=6",
+            "prediction": null
+          },
+          {
+            "hypothesis_id": "translation:6",
+            "prediction": "c5"
+          },
+          {
+            "hypothesis_id": "lookup:train-edges",
+            "prediction": null
+          }
+        ],
+        "outcome": "c5",
+        "observation_source": "synthetic"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "acq-q:c2:step2",
+      "record_type": "Evidence",
+      "created_at": "2026-12-12T20:06:29.456872+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c2:step2",
+      "state": "acquired",
+      "history": [],
+      "payload": {
+        "subject": "c2",
+        "relation": "step2",
+        "obj": "c5",
+        "inferred": false
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "q:c3:step2",
+      "record_type": "ObservationCandidate",
+      "created_at": "2026-12-12T20:06:29.456882+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "EXECUTED",
+      "history": [],
+      "payload": {
+        "conditions": {
+          "subject": "c3",
+          "relation": "step2"
+        },
+        "priority": 4,
+        "reason": "separates 2 training-equivalent pairs; 2 distinct predictions; cost 1",
+        "score_kind": "deterministic_pair_separation",
+        "predictions": [
+          {
+            "hypothesis_id": "merge:k=6",
+            "prediction": null
+          },
+          {
+            "hypothesis_id": "translation:6",
+            "prediction": "c4"
+          },
+          {
+            "hypothesis_id": "lookup:train-edges",
+            "prediction": null
+          }
+        ],
+        "outcome": "c4",
+        "observation_source": "synthetic"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "acq-q:c3:step2",
+      "record_type": "Evidence",
+      "created_at": "2026-12-12T20:06:29.456916+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c3:step2",
+      "state": "acquired",
+      "history": [],
+      "payload": {
+        "subject": "c3",
+        "relation": "step2",
+        "obj": "c4",
+        "inferred": false
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "q:c4:step1",
+      "record_type": "ObservationCandidate",
+      "created_at": "2026-12-12T20:06:29.456925+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "PROPOSED",
+      "history": [],
+      "payload": {
+        "conditions": {
+          "subject": "c4",
+          "relation": "step1"
+        },
+        "priority": 5,
+        "reason": "separates 2 training-equivalent pairs; 2 distinct predictions; cost 1",
+        "score_kind": "deterministic_pair_separation",
+        "predictions": [
+          {
+            "hypothesis_id": "merge:k=6",
+            "prediction": null
+          },
+          {
+            "hypothesis_id": "translation:6",
+            "prediction": "c5"
+          },
+          {
+            "hypothesis_id": "lookup:train-edges",
+            "prediction": null
+          }
+        ],
+        "outcome": null,
+        "observation_source": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "q:c5:step2",
+      "record_type": "ObservationCandidate",
+      "created_at": "2026-12-12T20:06:29.456934+00:00",
+      "system_version": "0.1.0",
+      "source": "active-identification",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "PROPOSED",
+      "history": [],
+      "payload": {
+        "conditions": {
+          "subject": "c5",
+          "relation": "step2"
+        },
+        "priority": 6,
+        "reason": "separates 2 training-equivalent pairs; 2 distinct predictions; cost 1",
+        "score_kind": "deterministic_pair_separation",
+        "predictions": [
+          {
+            "hypothesis_id": "merge:k=6",
+            "prediction": null
+          },
+          {
+            "hypothesis_id": "translation:6",
+            "prediction": "c1"
+          },
+          {
+            "hypothesis_id": "lookup:train-edges",
+            "prediction": null
+          }
+        ],
+        "outcome": null,
+        "observation_source": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000000",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.456942+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c0:step1",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000000",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c0:step1",
+        "hypothesis_id": "merge:k=6",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.454760+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "merge:k=6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c0",
+          "relation": "step1"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000001",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.456951+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c0:step1",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000001",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c0:step1",
+        "hypothesis_id": "translation:6",
+        "predicted_outcome": "c1",
+        "prediction_timestamp": "2026-12-12T20:06:29.454804+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "translation:6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c0",
+          "relation": "step1"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000002",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.456959+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c0:step1",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000002",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c0:step1",
+        "hypothesis_id": "lookup:train-edges",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.454828+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "lookup:train-edges@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c0",
+          "relation": "step1"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000003",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.456967+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c2:step1",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000003",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c2:step1",
+        "hypothesis_id": "merge:k=6",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.454892+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "merge:k=6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c2",
+          "relation": "step1"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000004",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.456975+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c2:step1",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000004",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c2:step1",
+        "hypothesis_id": "translation:6",
+        "predicted_outcome": "c4",
+        "prediction_timestamp": "2026-12-12T20:06:29.454929+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "translation:6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c2",
+          "relation": "step1"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000005",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.456983+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c2:step1",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000005",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c2:step1",
+        "hypothesis_id": "lookup:train-edges",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.454950+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "lookup:train-edges@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c2",
+          "relation": "step1"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000006",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.456990+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c2:step2",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000006",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c2:step2",
+        "hypothesis_id": "merge:k=6",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.455011+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "merge:k=6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c2",
+          "relation": "step2"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000007",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.456998+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c2:step2",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000007",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c2:step2",
+        "hypothesis_id": "translation:6",
+        "predicted_outcome": "c5",
+        "prediction_timestamp": "2026-12-12T20:06:29.455033+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "translation:6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c2",
+          "relation": "step2"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000008",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457005+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c2:step2",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000008",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c2:step2",
+        "hypothesis_id": "lookup:train-edges",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.455052+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "lookup:train-edges@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c2",
+          "relation": "step2"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000009",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457014+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c3:step2",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000009",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c3:step2",
+        "hypothesis_id": "merge:k=6",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.455106+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "merge:k=6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c3",
+          "relation": "step2"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000010",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457023+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c3:step2",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000010",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c3:step2",
+        "hypothesis_id": "translation:6",
+        "predicted_outcome": "c4",
+        "prediction_timestamp": "2026-12-12T20:06:29.455127+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "translation:6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c3",
+          "relation": "step2"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000011",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457030+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c3:step2",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000011",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c3:step2",
+        "hypothesis_id": "lookup:train-edges",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.455147+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "lookup:train-edges@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c3",
+          "relation": "step2"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000012",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457038+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c4:step1",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000012",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c4:step1",
+        "hypothesis_id": "merge:k=6",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.455199+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "merge:k=6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c4",
+          "relation": "step1"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000013",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457085+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c4:step1",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000013",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c4:step1",
+        "hypothesis_id": "translation:6",
+        "predicted_outcome": "c5",
+        "prediction_timestamp": "2026-12-12T20:06:29.455219+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "translation:6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c4",
+          "relation": "step1"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000014",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457092+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c4:step1",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000014",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c4:step1",
+        "hypothesis_id": "lookup:train-edges",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.455238+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "lookup:train-edges@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c4",
+          "relation": "step1"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000015",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457101+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c5:step2",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000015",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c5:step2",
+        "hypothesis_id": "merge:k=6",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.455291+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "merge:k=6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c5",
+          "relation": "step2"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000016",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457108+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c5:step2",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000016",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c5:step2",
+        "hypothesis_id": "translation:6",
+        "predicted_outcome": "c1",
+        "prediction_timestamp": "2026-12-12T20:06:29.455312+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "translation:6@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c5",
+          "relation": "step2"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "pred-000017",
+      "record_type": "Prediction",
+      "created_at": "2026-12-12T20:06:29.457116+00:00",
+      "system_version": "0.1.0",
+      "source": "prediction-ledger",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": "q:c5:step2",
+      "state": "frozen",
+      "history": [],
+      "payload": {
+        "prediction_id": "pred-000017",
+        "experiment_id": "cycle-seed-400",
+        "candidate_id": "q:c5:step2",
+        "hypothesis_id": "lookup:train-edges",
+        "predicted_outcome": null,
+        "prediction_timestamp": "2026-12-12T20:06:29.455331+00:00",
+        "model_version": "active-identification-v1",
+        "hypothesis_version": "lookup:train-edges@3ece8a69d4d1",
+        "training_data_hash": "3ece8a69d4d1d82f32314e61003ddc06430e5e5e041e98f6ae0583d373ef501f",
+        "observation_conditions": {
+          "subject": "c5",
+          "relation": "step2"
+        },
+        "random_seed": 400,
+        "prediction_status": "frozen",
+        "supersedes": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "mem-cycle",
+      "record_type": "MemoryRecord",
+      "created_at": "2026-12-12T20:06:29.462199+00:00",
+      "system_version": "0.1.0",
+      "source": "research-cycle",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "recorded",
+      "history": [],
+      "payload": {
+        "reasoning_log_length": 3,
+        "episode_id": null,
+        "reservoir_verdict": "EXACT_MATCH",
+        "float_tolerance_used": false,
+        "features_used": false,
+        "hypothesis_score_used": false
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "exp-cycle-seed-400",
+      "record_type": "Experiment",
+      "created_at": "2026-12-12T20:06:29.462276+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "completed",
+      "history": [],
+      "payload": {
+        "dataset_id": "synthetic-cycle-n6",
+        "system_version": "0.1.0",
+        "schema_version": 1
+      }
+    },
+    {
+      "schema_version": 1,
+      "record_id": "result-cycle-seed-400",
+      "record_type": "ExperimentResult",
+      "created_at": "2026-12-12T20:06:29.462258+00:00",
+      "system_version": "0.1.0",
+      "source": "synthetic",
+      "experiment_id": "cycle-seed-400",
+      "seed": 400,
+      "dataset_id": "synthetic-cycle-n6",
+      "parent_id": null,
+      "state": "completed",
+      "history": [],
+      "payload": {
+        "hypothesis_accepted": false,
+        "failure": null,
+        "layers": [
+          "observation:completed",
+          "knowledge:completed",
+          "reasoning:completed",
+          "hypothesis:completed",
+          "evaluation:completed",
+          "active_identification:completed",
+          "memory:completed",
+          "orchestration:pending"
+        ]
+      }
+    }
+  ],
+  "discovered_rules": [],
+  "supported_emitted": false,
+  "gate": {
+    "train_consistency": 0.999,
+    "word_length": 3,
+    "min_conditional": 1.0,
+    "min_coverage": 0.5,
+    "min_answered": 3,
+    "margin": 0.05
+  },
+  "reasoning_log": [
+    {
+      "index": 0,
+      "kind": "knowledge",
+      "state": "recorded",
+      "payload": {
+        "unique_edges": 6,
+        "observation_log_entries": 6,
+        "duplicate_log_entries": 0,
+        "observed_edges": 6,
+        "inferred_edges": 0,
+        "inferred_cycle_count": 0,
+        "self_support_count": 0,
+        "causal_claim": false
+      }
+    },
+    {
+      "index": 1,
+      "kind": "reasoning",
+      "state": "recorded",
+      "payload": {
+        "target": "c2",
+        "path_count": 6,
+        "causal_claim": false,
+        "inferred_cycle_count": 0
+      }
+    },
+    {
+      "index": 2,
+      "kind": "reservoir",
+      "state": "recorded",
+      "payload": {
+        "verdict": "EXACT_MATCH",
+        "hypothesis_score_used": false
+      }
+    }
+  ],
+  "current_layer": "orchestration"
+}

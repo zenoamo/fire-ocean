@@ -1,0 +1,237 @@
+{
+  "rows": 40,
+  "measured": 40,
+  "execute_limit": 4,
+  "seeds": [
+    400,
+    401,
+    402,
+    403
+  ],
+  "proposed": 56,
+  "executed": 48,
+  "failed": 0,
+  "discriminating": 56,
+  "improvement_reproduced": 12,
+  "improvement_once": 12,
+  "accuracy_row_mean": 0.7916666666666666,
+  "coverage_row_mean": 0.4611111111111111,
+  "pooled": {
+    "match": 64,
+    "mismatch": 24,
+    "not_applicable": 96,
+    "prediction_accuracy": 0.7272727272727273,
+    "prediction_coverage": 0.4782608695652174,
+    "identifiable_pairs": 56,
+    "reproduced_separations": 12,
+    "separation_rate": 0.21428571428571427,
+    "accuracy_defined_on_rows": 12
+  },
+  "unsupported_acceptance": 0,
+  "discovered_rules": 0,
+  "supported_emitted": 0,
+  "codes": {
+    "OBSERVATION_EQUIVALENT": 40,
+    "NO_DISCRIMINATING_QUERY_FOUND": 28,
+    "PREDICTION_EQUIVALENT": 8
+  },
+  "quality": {
+    "proposed": 56,
+    "duplicate_candidates": 0,
+    "queries_where_every_prediction_abstains": 0,
+    "match_wins_by_hypothesis": {
+      "translation:2x2": 16
+    },
+    "candidate_relations": {
+      "step1": 10,
+      "step2": 14,
+      "flip1": 9,
+      "flip0": 7,
+      "north": 9,
+      "east": 7
+    },
+    "non_null_predictions_by_hypothesis": {
+      "translation:6": 24,
+      "translation:4": 32,
+      "translation:2x2": 32,
+      "block:spectral-k=2": 8
+    }
+  },
+  "by_world_split": {
+    "cycle:random": {
+      "n": 4,
+      "proposed": 24,
+      "executed": 16,
+      "improvement": 0,
+      "once": 0
+    },
+    "cycle:relation": {
+      "n": 4,
+      "proposed": 0,
+      "executed": 0,
+      "improvement": 0,
+      "once": 0
+    },
+    "bitflip:random": {
+      "n": 4,
+      "proposed": 16,
+      "executed": 16,
+      "improvement": 6,
+      "once": 6
+    },
+    "bitflip:relation": {
+      "n": 4,
+      "proposed": 0,
+      "executed": 0,
+      "improvement": 0,
+      "once": 0
+    },
+    "torus:random": {
+      "n": 4,
+      "proposed": 16,
+      "executed": 16,
+      "improvement": 6,
+      "once": 6
+    },
+    "torus:relation": {
+      "n": 4,
+      "proposed": 0,
+      "executed": 0,
+      "improvement": 0,
+      "once": 0
+    },
+    "reflection:random": {
+      "n": 4,
+      "proposed": 0,
+      "executed": 0,
+      "improvement": 0,
+      "once": 0
+    },
+    "reflection:relation": {
+      "n": 4,
+      "proposed": 0,
+      "executed": 0,
+      "improvement": 0,
+      "once": 0
+    },
+    "random_maps:random": {
+      "n": 4,
+      "proposed": 0,
+      "executed": 0,
+      "improvement": 0,
+      "once": 0
+    },
+    "random_maps:relation": {
+      "n": 4,
+      "proposed": 0,
+      "executed": 0,
+      "improvement": 0,
+      "once": 0
+    }
+  },
+  "ablation_cycle_seed_400": [
+    {
+      "disabled": "active_identification",
+      "proposed": 0,
+      "executed": 0,
+      "improvement": 0,
+      "history": 1,
+      "pair_count": 3,
+      "discovered_rules": [],
+      "supported_emitted": false
+    },
+    {
+      "disabled": "pair_comparison",
+      "proposed": 6,
+      "executed": 4,
+      "improvement": 0,
+      "history": 1,
+      "pair_count": 0,
+      "discovered_rules": [],
+      "supported_emitted": false
+    },
+    {
+      "disabled": "candidate_ranking",
+      "proposed": 6,
+      "executed": 4,
+      "improvement": 0,
+      "history": 1,
+      "pair_count": 3,
+      "discovered_rules": [],
+      "supported_emitted": false
+    },
+    {
+      "disabled": "prediction_freezing",
+      "proposed": 6,
+      "executed": 0,
+      "improvement": 0,
+      "history": 1,
+      "pair_count": 3,
+      "discovered_rules": [],
+      "supported_emitted": false
+    },
+    {
+      "disabled": "observation_execution",
+      "proposed": 6,
+      "executed": 0,
+      "improvement": 0,
+      "history": 1,
+      "pair_count": 3,
+      "discovered_rules": [],
+      "supported_emitted": false
+    },
+    {
+      "disabled": "evidence_reevaluation",
+      "proposed": 6,
+      "executed": 4,
+      "improvement": null,
+      "history": 0,
+      "pair_count": 3,
+      "discovered_rules": [],
+      "supported_emitted": false
+    }
+  ],
+  "reservoir": {
+    "verdict": "EXACT_MATCH",
+    "float_tolerance_used": false,
+    "features_used": false,
+    "hypothesis_score_used": false,
+    "steps": 3,
+    "n_per_block": 4,
+    "seed": 400
+  },
+  "baseline_cycle_seed_400": {
+    "proposed": 6,
+    "executed": 4,
+    "improvement": 0,
+    "once": 0,
+    "accuracy": 1.0,
+    "coverage": 0.3333333333333333,
+    "codes": [
+      "OBSERVATION_EQUIVALENT"
+    ],
+    "pairs": [
+      {
+        "a": "merge:k=6",
+        "b": "translation:6",
+        "identifiable": true,
+        "train_a": 1.0,
+        "train_b": 1.0
+      },
+      {
+        "a": "merge:k=6",
+        "b": "lookup:train-edges",
+        "identifiable": false,
+        "train_a": 1.0,
+        "train_b": 1.0
+      },
+      {
+        "a": "translation:6",
+        "b": "lookup:train-edges",
+        "identifiable": true,
+        "train_a": 1.0,
+        "train_b": 1.0
+      }
+    ]
+  }
+}

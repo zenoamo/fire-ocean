@@ -158,6 +158,10 @@ class RelationGraph:
         """All relation names present in stored triples."""
         return set(self._relation_counts)
 
+    def stored(self) -> list[Triple]:
+        """Current edges, one per key.  The observation log is longer."""
+        return list(self._triples.values())
+
     def outgoing(self, subject: str) -> list[Triple]:
         """Stored triples with this subject (copy, insertion order)."""
         return list(self._out.get(subject, []))

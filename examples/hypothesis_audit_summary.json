@@ -1,0 +1,80 @@
+{
+  "rows": 140,
+  "ablation": {
+    "baseline_status": "UNIDENTIFIED",
+    "baseline_commitment": "withheld",
+    "discovered_rules": [],
+    "rows": [
+      {
+        "disabled": "competitors",
+        "audit_status": "INSUFFICIENT_EVIDENCE",
+        "status_changed": true,
+        "commitment": "forced_single",
+        "proposal_count": 6,
+        "view_count": 1,
+        "discovered_rules": [],
+        "graph_trace_present": true
+      },
+      {
+        "disabled": "complexity",
+        "audit_status": "UNIDENTIFIED",
+        "status_changed": false,
+        "commitment": "withheld",
+        "proposal_count": 6,
+        "view_count": 5,
+        "discovered_rules": [],
+        "graph_trace_present": true
+      },
+      {
+        "disabled": "refutation",
+        "audit_status": "UNIDENTIFIED",
+        "status_changed": false,
+        "commitment": "withheld",
+        "proposal_count": 6,
+        "view_count": 5,
+        "discovered_rules": [],
+        "graph_trace_present": true
+      },
+      {
+        "disabled": "active_observation",
+        "audit_status": "UNIDENTIFIED",
+        "status_changed": false,
+        "commitment": "withheld",
+        "proposal_count": 0,
+        "view_count": 5,
+        "discovered_rules": [],
+        "graph_trace_present": true
+      },
+      {
+        "disabled": "structure_search",
+        "audit_status": "UNKNOWN",
+        "status_changed": true,
+        "commitment": "withheld",
+        "proposal_count": 0,
+        "view_count": 1,
+        "discovered_rules": [],
+        "graph_trace_present": true
+      },
+      {
+        "disabled": "rcs",
+        "audit_status": "UNIDENTIFIED",
+        "status_changed": false,
+        "commitment": "withheld",
+        "proposal_count": 6,
+        "view_count": 5,
+        "discovered_rules": [],
+        "graph_trace_present": false
+      }
+    ]
+  },
+  "reservoir": {
+    "verdict": "EXACT_MATCH",
+    "float_tolerance_used": false,
+    "features_used": false,
+    "hypothesis_score_used": false,
+    "steps": 3,
+    "n_per_block": 4,
+    "seed": 300
+  },
+  "path": "examples\\hypothesis_audit_rows.jsonl"
+}

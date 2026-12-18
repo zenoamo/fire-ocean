@@ -2,6 +2,23 @@
 
 [![CI](https://github.com/zenoamo/fire-ocean/actions/workflows/ci.yml/badge.svg)](https://github.com/zenoamo/fire-ocean/actions/workflows/ci.yml)
 
+## v0.1.0 — 統合研究システム
+
+Fire Ocean は、観測した関係をグラフに残し、競合する仮説を保留し、識別に必要な追加観測を設計し、観測の前に予測を固定し、合成環境で結果と比べ、その履歴を再読できる研究用システムである。AGI でも、完全な自律学習でも、完全な意味理解でもない。パッケージ版は `0.1.0`（`fire_ocean/version.py` と `pyproject.toml`）。
+
+層は次のとおり。観測、知識グラフ、関係推論、仮説、能動的識別、記憶（RCRC と履歴）、評価、実験記録。接続は `python -m fire_ocean.research_cycle`。既存の Stage 3 ループ `FireOceanAgent` は置き換えていない。OKU HPC と Ultra Manager はこのサイクルから呼ばない。
+
+```text
+python -m pip install -e ".[dev]"
+python -m fire_ocean.research_cycle status
+python -m fire_ocean.research_cycle run --seed 400 --world cycle --journal-dir examples/v01_runs
+python -m pytest tests -q
+```
+
+最小実行の記録は `examples/v01_runs/cycle-seed-400.json`。巡回、実体 6、シード 400、ランダム分割 0.5。パイプラインは完了し、仮説は受理していない（`hypothesis_accepted` は false、監査は `UNIDENTIFIED`、`discovered_rules` は空）。固定予測の精度は 1.0、被覆は 0.3333333333333333、再現した分離は 0。RCRC 往復は `EXACT_MATCH`。この 1 件から有効性は主張しない。
+
+まだ無いもの：外部データの取得、確率の伝播、このサイクルによる仮説の受理、GPU、複数マシン。制限は `docs/v0.1-limitations.md`。構成は `docs/v0.1-architecture.md`。
+
 A personally-built, large-scale AI prototype integrating two earlier
 projects by the same author:
 
