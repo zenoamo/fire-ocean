@@ -391,8 +391,8 @@ def test_broken_source_and_offline_fetcher_fail_gracefully():
     cycle = KnowledgeCycle(seed_graph(), source=broken)
     report = cycle.learn_term("ゼロ知識証明")
     assert report.pages_fetched == 0 and report.triples_added == []
-    with mock.patch("fire_ocean.web_cycle.urllib.request.urlopen",
-                    side_effect=OSError("offline")):
+    with mock.patch("fire_ocean.sources._http_get",
+                    return_value=None):
         assert wikipedia_source("ゼロ知識証明") == []
 
 
@@ -1332,3 +1332,40 @@ def test_hostile_input_fuzz_no_crash():
             pass
     # Huge single-token inputs stay bounded.
     assert len(clean_text("a" * 5_000_000)) <= 1_000_000
+
+
+def test_direct_web_cycle_wikipedia_entrypoint_uses_ssrf_guard():
+    # The compatibility import must not retain the old urlopen path.
+    from fire_ocean.web_cycle import wikipedia_source as _legacy_wikipedia
+    with mock.patch("fire_ocean.sources._http_get",
+                    return_value=None) as guarded_get:
+        assert _legacy_wikipedia("用語") == []
+        guarded_get.assert_called_once()
+    with mock.patch("fire_ocean.sources._http_get") as guarded_get:
+        assert _legacy_wikipedia("用語", lang="evil.example#") == []
+        guarded_get.assert_not_called()
+
+
+def test_direct_cycle_human_search_does_not_gain_teaching_priority():
+    cycle = KnowledgeCycle(
+        RelationGraph(),
+        source=lambda term: [Page("sim://untrusted",
+                                  "用語は概念の一種である。")])
+    cycle.learn_term("用語", found_by="human")
+    provenance = cycle.provenance[("用語", "is_a", "概念")]
+    assert "human-found" in provenance.contributors
+    assert "human" not in provenance.contributors
+
+
+def test_organization_pattern_uses_unicode_alphanumeric_characters():
+    from ultra_manager.perception.representation.text_rules import _ORG
+    assert _ORG.fullmatch("東京大学")
+    assert _ORG.fullmatch("A1研究所")
+    assert not _ORG.fullmatch("A_B大学")
+
+
+def test_source_origin_parses_authority_without_string_splitting():
+    from fire_ocean.web_cycle import _origin
+    assert _origin("https://user:pass@example.com:8443/a") == "https://example.com"
+    assert _origin("https://[2001:db8::1]:443/a") == "https://[2001:db8::1]"
+    assert _origin("https://еxample.com/a").startswith("https://xn--")

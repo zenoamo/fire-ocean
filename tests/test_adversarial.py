@@ -153,8 +153,10 @@ def test_format_names_all_nine_and_separates_realweb():
 # ---------------------------------------------------------------------------
 
 def _cycle(pages):
+    # These fixture pages intentionally exercise trusted metadata.
     return KnowledgeCycle(RelationGraph(),
-                          source=lambda term: list(pages))
+                          source=lambda term: list(pages),
+                          trust_source_metadata=True)
 
 
 def test_cluster_sources_same_origin_and_near_duplicate():
@@ -580,7 +582,8 @@ def test_primary_content_must_entail_claim():
     ]
     cycle = KnowledgeCycle(
         RelationGraph(), source=lambda term: list(pages),
-        primary_corpus={"dataset-a": "用語は別分類の一種である。"})
+        primary_corpus={"dataset-a": "用語は別分類の一種である。"},
+        trust_source_metadata=True)
     cycle.learn_term("用語")
     assert cycle.claim_axes(
         "用語", "is_a", "分類A").executed_validity_tier == 0
@@ -779,3 +782,28 @@ def test_freeze_manifest_hashes_match():
             f"{path} changed since the evaluation freeze; "
             "unfreeze explicitly in docs/evaluation-freeze.md "
             "instead of silently drifting")
+
+
+def test_untrusted_source_metadata_is_stripped_by_default():
+    page = Page(
+        "https://example.com/article", "用語は分類Aの一種である。",
+        valid_from=2010, valid_to=2020, context="attacker-chosen-sense",
+        primary_source="attacker-primary",
+        verification=("attacker-verification",), falsifiable=True,
+        primary_text="用語は分類Aの一種である。",
+        verification_cases=(("用語", "is_a", "分類A"),),
+        predictions=(("用語", "is_a", "分類A"),))
+    cycle = KnowledgeCycle(
+        RelationGraph(), source=lambda term: [page],
+        primary_corpus={"attacker-primary": "用語は分類Aの一種である。"})
+    cycle.learn_term("用語")
+    provenance = cycle.provenance[("用語", "is_a", "分類A")]
+    evidence = provenance.evidence_meta[0]
+    assert provenance.validity == [(None, None)]
+    assert provenance.contexts == []
+    assert evidence.primary_source == ""
+    assert evidence.verification == ()
+    assert evidence.falsifiable is False
+    assert evidence.primary_text == ""
+    assert evidence.verification_cases == ()
+    assert evidence.predictions == ()
